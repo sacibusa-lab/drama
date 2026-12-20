@@ -234,10 +234,14 @@
     </div>
 
     {{-- ADS --}}
-    <div x-show="activeTab === 'ads'" x-cloak>
+    <div x-show="activeTab === 'ads'" x-cloak x-data="{ adsTab: (new URLSearchParams(window.location.search).get('subtab') === 'mobile' ? 'mobile' : 'web'), adsPlatform: (new URLSearchParams(window.location.search).get('platform') === 'ios' ? 'ios' : 'android'), setAdsTab(t) { this.adsTab = t; const u = new URL(window.location.href); u.searchParams.set('subtab', t); window.history.replaceState(null, '', u); }, setAdsPlatform(p) { this.adsPlatform = p; const u = new URL(window.location.href); u.searchParams.set('platform', p); window.history.replaceState(null, '', u); } }">
         <form method="POST" action="{{ url('/settings/ads') }}" class="bg-white dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 space-y-6">@csrf @method('PUT')
             <div><h2 class="text-sm font-bold">Ads Management</h2><p class="text-xs text-slate-500 mt-1">Manage website display ads placements and mobile application SDK ad mediation networks.</p></div>
-            <div class="space-y-4">
+            <div class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
+                <button type="button" @click="setAdsTab('web')" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border transition-colors" :class="adsTab === 'web' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'"><i data-lucide="monitor" class="w-3.5 h-3.5"></i>Web Ads Placements</button>
+                <button type="button" @click="setAdsTab('mobile')" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border transition-colors" :class="adsTab === 'mobile' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'"><i data-lucide="smartphone" class="w-3.5 h-3.5"></i>Mobile App Ads</button>
+            </div>
+            <div class="space-y-4" x-show="adsTab === 'web'">
                 <h3 class="text-sm font-semibold">Web Ads Placements</h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Web Ads Mode</label><select name="web_ads_mode" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><option value="disabled" @selected(setting('web_ads_mode', 'disabled') === 'disabled')>Disabled</option><option value="adsense" @selected(setting('web_ads_mode') === 'adsense')>Google AdSense (Automated ads &amp; tags)</option><option value="custom" @selected(setting('web_ads_mode') === 'custom')>Custom Network Scripts (Targeted slot placements)</option></select></div>
@@ -262,15 +266,20 @@
                 </div>
             </div>
 
-            <div class="space-y-4">
+            <div class="space-y-4" x-show="adsTab === 'mobile'" x-cloak>
                 <h3 class="text-sm font-semibold">Mobile App Ads</h3>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">App Ads Enabled</label>{!! $statusSelect('app_ads_enabled', 'App Ads') !!}</div>
                     <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Primary Provider</label><select name="app_ad_provider" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['admob' => 'AdMob', 'applovin' => 'AppLovin MAX', 'unity' => 'Unity Ads', 'ironsource' => 'LevelPlay (ironSource)', 'mediation' => 'Mediation'] as $v => $l)<option value="{{ $v }}" @selected(setting('app_ad_provider', 'admob') === $v)>{{ $l }}</option>@endforeach</select></div>
                     <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">App Ad Type</label><select name="app_ad_type" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['rewarded' => 'Rewarded', 'interstitial' => 'Interstitial', 'banner' => 'Banner'] as $v => $l)<option value="{{ $v }}" @selected(setting('app_ad_type', 'rewarded') === $v)>{{ $l }}</option>@endforeach</select></div>
                 </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 me-1">Platform</span>
+                    <button type="button" @click="setAdsPlatform('android')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors" :class="adsPlatform === 'android' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'">Android</button>
+                    <button type="button" @click="setAdsPlatform('ios')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors" :class="adsPlatform === 'ios' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'">iOS</button>
+                </div>
                 @foreach(['android' => 'Android', 'ios' => 'iOS'] as $plat => $plabel)
-                <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-4">
+                <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-4" x-show="adsPlatform === '{{ $plat }}'" @if($plat === 'ios') x-cloak @endif>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ $plabel }} Ad Networks</h4>
                     @foreach(['admob' => ['AdMob', [['admob_app_id_', 'App ID'], ['admob_banner_id_', 'Banner ID'], ['admob_interstitial_id_', 'Interstitial ID'], ['admob_rewarded_id_', 'Rewarded ID']]], 'applovin' => ['AppLovin MAX', [['applovin_sdk_key_', 'SDK Key'], ['applovin_banner_id_', 'Banner ID'], ['applovin_interstitial_id_', 'Interstitial ID'], ['applovin_rewarded_id_', 'Rewarded ID']]], 'unity' => ['Unity Ads', [['unity_game_id_', 'Game ID'], ['unity_banner_id_', 'Banner ID'], ['unity_interstitial_id_', 'Interstitial ID'], ['unity_rewarded_id_', 'Rewarded ID']]], 'ironsource' => ['LevelPlay (ironSource)', [['ironsource_app_key_', 'App Key'], ['ironsource_banner_id_', 'Banner ID'], ['ironsource_interstitial_id_', 'Interstitial ID'], ['ironsource_rewarded_id_', 'Rewarded ID']]]] as $net => [$netLabel, $fields])
                     <div class="space-y-3">
