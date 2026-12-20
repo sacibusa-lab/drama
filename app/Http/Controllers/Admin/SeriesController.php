@@ -15,19 +15,26 @@ class SeriesController extends Controller
 {
     public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', $request->query('q', '')));
+        $isFeatured = (string) $request->query('is_featured', '');
+        if ($isFeatured === '' && in_array($request->query('featured'), ['yes', 'no'], true)) {
+            $isFeatured = $request->query('featured') === 'yes' ? '1' : '0';
+        }
+        $status = (string) $request->query('status', '');
+        if ($status === 'all') $status = '';
+
         $query = Series::with('categories')->withCount('episodes');
-        if ($q = trim((string) $request->query('q', ''))) {
-            $query->where(fn ($w) => $w->where('title', 'like', "%{$q}%")->orWhere('slug', 'like', "%{$q}%"));
+        if ($search !== '') {
+            $query->where(fn ($w) => $w->where('title', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%")->orWhere('synopsis', 'like', "%{$search}%"));
         }
-        if ($request->query('featured') === 'yes') $query->where('is_featured', true);
-        if ($request->query('featured') === 'no') $query->where('is_featured', false);
-        if ($status = $request->query('status')) {
-            if ($status !== 'all') $query->where('status', $status);
-        }
+        if ($isFeatured === '1') $query->where('is_featured', true);
+        if ($isFeatured === '0') $query->where('is_featured', false);
+        if ($status !== '') $query->where('status', $status);
+
         $perPage = (int) $request->query('per_page', 10);
         if (!in_array($perPage, [10, 25, 50, 100, 200], true)) $perPage = 10;
         $series = $query->orderByDesc('id')->paginate($perPage)->withQueryString();
-        return view('admin.series.index', compact('series', 'perPage'));
+        return view('admin.series.index', compact('series', 'perPage', 'search', 'isFeatured', 'status'));
     }
 
     public function create()
