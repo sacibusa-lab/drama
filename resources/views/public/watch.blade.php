@@ -176,6 +176,8 @@
             </div>
         </div>
 
+        @include('layouts.partials.ad-slot', ['slot' => 'below_player'])
+
         <div class="watch-content-card space-y-4" x-data="{ currentChunk: {{ max(0, (int) floor(($episodeNumber - 1) / 30)) }}, isPlotExpanded: false, autoUnlock: localStorage.getItem('auto_unlock_episodes') === 'true', toggleAutoUnlock() { this.autoUnlock = !this.autoUnlock; localStorage.setItem('auto_unlock_episodes', this.autoUnlock); window.dispatchEvent(new CustomEvent('autounlock-changed', { detail: { state: this.autoUnlock } })); } }">
             <nav class="flex items-center gap-1.5 text-[11px] text-zinc-500 font-medium">
                 <a href="{{ url('/') }}" class="hover:text-zinc-300 transition-colors">Home</a><span class="text-zinc-700">/</span>

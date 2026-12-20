@@ -26,8 +26,25 @@
         @php echo file_get_contents(resource_path('views/layouts/partials/public-style.css')); @endphp
     </style>
     @yield('head')
+    @if(setting_bool('ga_enabled', false) && trim((string) setting('ga_measurement_id', '')) !== '')
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode(setting('ga_measurement_id')) }}"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', @json(setting('ga_measurement_id')));
+    </script>
+    @endif
+    @if(setting('web_ads_mode', 'disabled') === 'adsense' && trim((string) setting('adsense_code', '')) !== '')
+    {!! setting('adsense_code') !!}
+    @endif
+    @if(setting('custom_web_ads_status', '0') === '1' && trim((string) setting('custom_web_ads_header_script', '')) !== '')
+    {!! setting('custom_web_ads_header_script') !!}
+    @endif
 </head>
 <body class="antialiased text-zinc-150 min-h-screen flex flex-col selection:bg-rose-600 selection:text-white overflow-x-hidden">
+    @include('layouts.partials.ad-slot', ['slot' => 'above_header'])
 @php $headerUser = auth()->user(); $currentPath = trim(request()->path(), '/'); @endphp
     @if(setting_bool('website_grid_effect', true))
     <div aria-hidden="true" class="dr-ambient">
@@ -238,12 +255,21 @@
         </div>
     </header>
 
+    @include('layouts.partials.ad-slot', ['slot' => 'below_header'])
+    @if(setting('custom_web_ads_status', '0') === '1' && trim((string) setting('custom_web_ads_banner_code', '')) !== '')
+    <div class="ad-slot ad-slot-custom-banner" data-ad-slot="custom_banner" style="max-width: 1120px; margin: 16px auto; padding: 0 16px; display: flex; justify-content: center; overflow: hidden;">
+        {!! setting('custom_web_ads_banner_code') !!}
+    </div>
+    @endif
+
     <main class="flex-1">
         @if(session('success'))<div class="site-container pt-4"><div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-300">{{ session('success') }}</div></div>@endif
         @if(session('error'))<div class="site-container pt-4"><div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">{{ session('error') }}</div></div>@endif
         @if($errors->any())<div class="site-container pt-4"><div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div></div>@endif
         @yield('content')
     </main>
+
+    @include('layouts.partials.ad-slot', ['slot' => 'above_footer'])
 
     <footer class="mt-12 border-t border-white/[.06] bg-[#0a0a0c] pt-14 pb-10 text-sm text-zinc-400">
         <div class="site-container grid gap-12 lg:grid-cols-12">
