@@ -377,18 +377,25 @@ class AccountController extends Controller
     {
         $user = $request->user();
         $status = $request->query('status', 'all');
+        $search = trim((string) $request->query('search', ''));
         $query = SupportTicket::where('user_id', $user->id)->with(['messages' => fn ($q) => $q->latest()]);
         if (in_array($status, ['open', 'closed'], true)) $query->where('status', $status);
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('subject', 'like', '%' . $search . '%');
+                if (preg_match('/^#?(\d+)$/', $search, $m)) $q->orWhere('id', (int) $m[1]);
+            });
+        }
         $tickets = $query->orderByDesc('updated_at')->get();
         $total = SupportTicket::where('user_id', $user->id)->count();
         $open = SupportTicket::where('user_id', $user->id)->where('status', 'open')->count();
         $closed = SupportTicket::where('user_id', $user->id)->where('status', 'closed')->count();
-        return view('user.support-tickets', compact('tickets', 'status', 'total', 'open', 'closed'));
+        return view('user.support-tickets', compact('tickets', 'status', 'search', 'total', 'open', 'closed'));
     }
 
     public function storeTicket(Request $request)
     {
-        $data = $request->validate(['subject' => ['required', 'string', 'max:200'], 'message' => ['required', 'string', 'max:5000']]);
+        $data = $request->validate(['subject' => ['required', 'string', 'max:160'], 'message' => ['required', 'string', 'max:5000']]);
         $ticket = SupportTicket::create(['user_id' => $request->user()->id, 'subject' => $data['subject'], 'status' => 'open']);
         SupportTicketMessage::create(['support_ticket_id' => $ticket->id, 'user_id' => $request->user()->id, 'sender_type' => 'user', 'body' => $data['message']]);
         SupportTicketMessage::create(['support_ticket_id' => $ticket->id, 'user_id' => null, 'sender_type' => 'support', 'body' => "Thanks for contacting us.\nPlease describe your issue in detail and we will get back to you as soon as possible."]);
