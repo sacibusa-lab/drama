@@ -146,8 +146,8 @@ Route::middleware('maintenance')->group(function () {
         Route::post('/media/folders', [MediaController::class, 'storeFolder'])->name('admin.media.folders.store');
         Route::put('/media/folders/{folder}', [MediaController::class, 'updateFolder'])->name('admin.media.folders.update');
         Route::delete('/media/folders/{folder}', [MediaController::class, 'destroyFolder'])->name('admin.media.folders.destroy');
-        Route::put('/media/files/{file}', [MediaController::class, 'updateFile'])->name('admin.media.files.update');
-        Route::delete('/media/files/{file}', [MediaController::class, 'destroyFile'])->name('admin.media.files.destroy');
+        Route::put('/media/{file}', [MediaController::class, 'updateFile'])->name('admin.media.files.update');
+        Route::delete('/media/{file}', [MediaController::class, 'destroyFile'])->name('admin.media.files.destroy');
 
 
         // Support tickets

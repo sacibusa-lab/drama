@@ -35,8 +35,47 @@ class MediaController extends Controller
             $files = $fileQuery->orderBy('name')->get();
         }
         $allFolders = MediaFolder::orderBy('name')->get();
-        $seriesList = Series::orderBy('title')->get(['id', 'title']);
-        return view('admin.media', compact('folderId', 'currentFolder', 'folders', 'files', 'allFolders', 'seriesList', 'search'));
+        $seriesListData = Series::with('categories')->orderBy('title')->get()->map(function ($s) {
+            return [
+                'id' => $s->id,
+                'title' => $s->title,
+                'title_ar' => null,
+                'slug' => $s->slug,
+                'synopsis' => $s->synopsis,
+                'synopsis_ar' => null,
+                'languages' => $s->languages ?? [],
+                'genres' => $s->categories->pluck('name')->values()->all(),
+                'genres_ar_map' => [],
+                'plot_tags' => $s->plot_tags ?? [],
+                'meta_title' => $s->meta_title,
+                'meta_title_ar' => null,
+                'meta_keywords' => $s->meta_keywords,
+                'meta_keywords_ar' => null,
+                'meta_description' => $s->meta_description,
+                'meta_description_ar' => null,
+                'free_episodes' => $s->free_episodes,
+                'initial_views' => $s->views,
+                'initial_likes' => $s->likes,
+                'search_count' => 0,
+                'is_featured' => (bool) $s->is_featured,
+                'is_premium' => (bool) $s->is_premium,
+                'is_dubbed' => (bool) $s->is_dubbed,
+                'status' => $s->status,
+                'content_rating' => $s->content_rating,
+                'poster' => $s->poster,
+                'poster_ar' => null,
+                'featured_image' => $s->featured_image,
+                'featured_image_ar' => null,
+                'logo' => $s->logo,
+                'logo_ar' => null,
+                'deleted_at' => null,
+                'created_at' => optional($s->created_at)->toISOString(),
+                'updated_at' => optional($s->updated_at)->toISOString(),
+            ];
+        })->values()->all();
+        $allFolderIds = $folders->pluck('id')->values()->all();
+        $allFileIds = $files->pluck('id')->values()->all();
+        return view('admin.media', compact('folderId', 'currentFolder', 'folders', 'files', 'allFolders', 'seriesListData', 'search', 'allFolderIds', 'allFileIds'));
     }
 
     public function storeFolder(Request $request)

@@ -39,8 +39,8 @@ class SeriesController extends Controller
 
     public function create()
     {
-        $categories = Category::orderBy('sort_order')->orderBy('id')->get();
-        $languages = \App\Models\Language::where('is_active', true)->orderBy('id')->get();
+        $categories = Category::orderBy('id')->get();
+        $languages = \App\Models\Language::where('is_active', true)->orderBy('name')->get();
         return view('admin.series.form', ['series' => new Series(), 'categories' => $categories, 'languages' => $languages, 'selectedGenres' => [], 'plotTags' => [], 'selectedLanguages' => $languages->pluck('code')->all()]);
     }
 
@@ -70,8 +70,8 @@ class SeriesController extends Controller
     public function edit(Series $series)
     {
         $series->load('categories');
-        $categories = Category::orderBy('sort_order')->orderBy('id')->get();
-        $languages = \App\Models\Language::where('is_active', true)->orderBy('id')->get();
+        $categories = Category::orderBy('id')->get();
+        $languages = \App\Models\Language::where('is_active', true)->orderBy('name')->get();
         return view('admin.series.form', [
             'series' => $series, 'categories' => $categories, 'languages' => $languages,
             'selectedGenres' => $series->categories->pluck('name')->all(),
