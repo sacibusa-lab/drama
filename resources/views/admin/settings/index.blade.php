@@ -16,7 +16,7 @@
         return '<select name="' . e($name) . '" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><option value="1"' . ($enabled ? ' selected' : '') . '>Enabled</option><option value="0"' . (!$enabled ? ' selected' : '') . '>Disabled</option></select>';
     };
 @endphp
-<div x-data="{ activeTab: (() => { const t = new URLSearchParams(window.location.search).get('tab'); return @js(array_keys($tabs)).includes(t) ? t : 'general'; })() }" class="max-w-6xl mx-auto space-y-6 pb-16">
+<div x-data="{ activeTab: (() => { const t = new URLSearchParams(window.location.search).get('tab'); return @js(array_keys($tabs)).includes(t) ? t : 'general'; })(), adsSubTab: new URLSearchParams(window.location.search).get('adsSubTab') === 'mobile' ? 'mobile' : 'web', adsPlatform: (() => { const p = new URLSearchParams(window.location.search).get('adsPlatform'); return @js(['android', 'ios', 'vast', 'mediation']).includes(p) ? p : 'android'; })(), webAdsMode: @js((string) setting('web_ads_mode', 'disabled')) }" class="max-w-6xl mx-auto space-y-6 pb-16">
     <div>
         <div class="text-[11px] text-slate-400 font-medium mb-1">Home / App Settings</div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">App Settings</h1>
@@ -234,83 +234,6 @@
     </div>
 
     {{-- ADS --}}
-    <div x-show="activeTab === 'ads'" x-cloak x-data="{ adsTab: (new URLSearchParams(window.location.search).get('subtab') === 'mobile' ? 'mobile' : 'web'), adsPlatform: (new URLSearchParams(window.location.search).get('platform') === 'ios' ? 'ios' : 'android'), setAdsTab(t) { this.adsTab = t; const u = new URL(window.location.href); u.searchParams.set('subtab', t); window.history.replaceState(null, '', u); }, setAdsPlatform(p) { this.adsPlatform = p; const u = new URL(window.location.href); u.searchParams.set('platform', p); window.history.replaceState(null, '', u); } }">
-        <form method="POST" action="{{ url('/settings/ads') }}" class="bg-white dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 space-y-6">@csrf @method('PUT')
-            <div><h2 class="text-sm font-bold">Ads Management</h2><p class="text-xs text-slate-500 mt-1">Manage website display ads placements and mobile application SDK ad mediation networks.</p></div>
-            <div class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-zinc-800 pb-3">
-                <button type="button" @click="setAdsTab('web')" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border transition-colors" :class="adsTab === 'web' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'"><i data-lucide="monitor" class="w-3.5 h-3.5"></i>Web Ads Placements</button>
-                <button type="button" @click="setAdsTab('mobile')" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border transition-colors" :class="adsTab === 'mobile' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'"><i data-lucide="smartphone" class="w-3.5 h-3.5"></i>Mobile App Ads</button>
-            </div>
-            <div class="space-y-4" x-show="adsTab === 'web'">
-                <h3 class="text-sm font-semibold">Web Ads Placements</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Web Ads Mode</label><select name="web_ads_mode" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><option value="disabled" @selected(setting('web_ads_mode', 'disabled') === 'disabled')>Disabled</option><option value="adsense" @selected(setting('web_ads_mode') === 'adsense')>Google AdSense (Automated ads &amp; tags)</option><option value="custom" @selected(setting('web_ads_mode') === 'custom')>Custom Network Scripts (Targeted slot placements)</option></select></div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">AdSense Publisher ID</label><input type="text" name="adsense_publisher_id" value="{{ setting('adsense_publisher_id', '') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                    <div class="md:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">AdSense Code</label><textarea name="adsense_code" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm font-mono">{{ setting('adsense_code', '') }}</textarea></div>
-                    @foreach(['web_ad_above_header' => 'Above Header', 'web_ad_below_header' => 'Below Header', 'web_ad_below_player' => 'Below Player', 'web_ad_above_footer' => 'Above Footer'] as $prefix => $label)
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">{{ $label }} Status</label>{!! $statusSelect($prefix . '_status') !!}</div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">{{ $label }} Code</label><textarea name="{{ $prefix }}_code" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm font-mono">{{ setting($prefix . '_code', '') }}</textarea></div>
-                    @endforeach
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Custom Web Ads Status</label>{!! $statusSelect('custom_web_ads_status') !!}</div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Custom Web Ads Header Script</label><textarea name="custom_web_ads_header_script" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm font-mono">{{ setting('custom_web_ads_header_script', '') }}</textarea></div>
-                    <div class="md:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Custom Web Ads Banner Code</label><textarea name="custom_web_ads_banner_code" rows="2" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm font-mono">{{ setting('custom_web_ads_banner_code', '') }}</textarea></div>
-                </div>
-                <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">VAST Video Player Ads (Web In-Stream)</h4>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">VAST Status</label>{!! $statusSelect('web_vast_status') !!}</div>
-                        <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">VAST XML Tag URL</label><input type="url" name="web_vast_url" value="{{ setting('web_vast_url', 'https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Skip Seconds</label><input type="number" name="web_vast_skip_seconds" value="{{ setting('web_vast_skip_seconds', '5') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div><div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Frequency</label><input type="number" name="web_vast_frequency" value="{{ setting('web_vast_frequency', '2') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div></div>
-                    </div>
-                    <p class="text-[11px] text-slate-500">Supports IAB standard VAST 2.0 / 3.0 / 4.0 XML tags containing linear video ad creatives</p>
-                </div>
-            </div>
-
-            <div class="space-y-4" x-show="adsTab === 'mobile'" x-cloak>
-                <h3 class="text-sm font-semibold">Mobile App Ads</h3>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">App Ads Enabled</label>{!! $statusSelect('app_ads_enabled', 'App Ads') !!}</div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Primary Provider</label><select name="app_ad_provider" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['admob' => 'AdMob', 'applovin' => 'AppLovin MAX', 'unity' => 'Unity Ads', 'ironsource' => 'LevelPlay (ironSource)', 'mediation' => 'Mediation'] as $v => $l)<option value="{{ $v }}" @selected(setting('app_ad_provider', 'admob') === $v)>{{ $l }}</option>@endforeach</select></div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">App Ad Type</label><select name="app_ad_type" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['rewarded' => 'Rewarded', 'interstitial' => 'Interstitial', 'banner' => 'Banner'] as $v => $l)<option value="{{ $v }}" @selected(setting('app_ad_type', 'rewarded') === $v)>{{ $l }}</option>@endforeach</select></div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 me-1">Platform</span>
-                    <button type="button" @click="setAdsPlatform('android')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors" :class="adsPlatform === 'android' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'">Android</button>
-                    <button type="button" @click="setAdsPlatform('ios')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors" :class="adsPlatform === 'ios' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-zinc-950 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800'">iOS</button>
-                </div>
-                @foreach(['android' => 'Android', 'ios' => 'iOS'] as $plat => $plabel)
-                <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-4" x-show="adsPlatform === '{{ $plat }}'" @if($plat === 'ios') x-cloak @endif>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ $plabel }} Ad Networks</h4>
-                    @foreach(['admob' => ['AdMob', [['admob_app_id_', 'App ID'], ['admob_banner_id_', 'Banner ID'], ['admob_interstitial_id_', 'Interstitial ID'], ['admob_rewarded_id_', 'Rewarded ID']]], 'applovin' => ['AppLovin MAX', [['applovin_sdk_key_', 'SDK Key'], ['applovin_banner_id_', 'Banner ID'], ['applovin_interstitial_id_', 'Interstitial ID'], ['applovin_rewarded_id_', 'Rewarded ID']]], 'unity' => ['Unity Ads', [['unity_game_id_', 'Game ID'], ['unity_banner_id_', 'Banner ID'], ['unity_interstitial_id_', 'Interstitial ID'], ['unity_rewarded_id_', 'Rewarded ID']]], 'ironsource' => ['LevelPlay (ironSource)', [['ironsource_app_key_', 'App Key'], ['ironsource_banner_id_', 'Banner ID'], ['ironsource_interstitial_id_', 'Interstitial ID'], ['ironsource_rewarded_id_', 'Rewarded ID']]]] as $net => [$netLabel, $fields])
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between"><span class="text-xs font-semibold">{{ $netLabel }} ({{ $plabel }})</span><div class="w-36">{!! $statusSelect($net . '_status_' . $plat) !!}</div></div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            @foreach($fields as [$fieldPrefix, $fieldLabel])
-                            @php $key = $fieldPrefix . $plat; @endphp
-                            <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">{{ $fieldLabel }}</label><input type="text" name="{{ $key }}" value="{{ setting($key, '') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                            @endforeach
-                        </div>
-                    </div>
-                    @endforeach
-                </div>
-                @endforeach
-                <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">VAST In-Stream Video Ads (Mobile Player)</h4>
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Mobile VAST Status</label>{!! $statusSelect('app_vast_status') !!}</div>
-                        <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Mobile VAST Tag URL</label><input type="url" name="app_vast_url" value="{{ setting('app_vast_url', 'https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                        <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Skip Seconds</label><input type="number" name="app_vast_skip_seconds" value="{{ setting('app_vast_skip_seconds', '5') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                    </div>
-                    <p class="text-[11px] text-slate-500">When the app plays VAST ads (before an episode, between episodes, rewarded unlocks) and how often is set in Monetization → Ad Placements (format VAST).</p>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Ad Mediation Mode</label><input type="text" name="ad_mediation_mode" value="{{ setting('ad_mediation_mode', '') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                    <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Ad Mediation Weights</label><input type="text" name="ad_mediation_weights" value="{{ setting('ad_mediation_weights', '') }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-                </div>
-                <p class="text-[11px] text-slate-500">Used when Primary Provider is Mediation. The app tries the networks in this order and falls back to the next one when an ad does not load. Same setup for Android and iOS.</p>
-            </div>
-            <div class="flex justify-end"><button type="submit" class="rounded-md bg-zinc-900 dark:bg-zinc-50 text-zinc-50 dark:text-zinc-900 text-sm font-medium h-9 px-5">Save Ads Settings</button></div>
-        </form>
-    </div>
+    @include('admin.settings.partials.ads-tab')
 </div>
 @endsection

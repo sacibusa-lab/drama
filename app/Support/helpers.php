@@ -14,7 +14,21 @@ if (!function_exists('setting_bool')) {
     function setting_bool(string $key, bool $default = false): bool
     {
         $v = setting($key, $default);
-        return in_array($v, [true, 1, '1', 'true', 'on', 'yes'], true);
+        if (is_string($v)) $v = strtolower($v);
+        return in_array($v, [true, 1, '1', 'true', 'on', 'yes', 'enabled', 'active'], true);
+    }
+}
+
+if (!function_exists('setting_enabled')) {
+    /**
+     * Reads a toggle-like setting that may be stored either as "1"/"0",
+     * or as the "enabled"/"disabled" values used by the ads switches.
+     */
+    function setting_enabled(string $key, bool $default = false): bool
+    {
+        $v = setting($key, null);
+        if ($v === null || $v === '') return $default;
+        return setting_bool($key, $default);
     }
 }
 

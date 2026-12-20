@@ -39,7 +39,7 @@
     @if(setting('web_ads_mode', 'disabled') === 'adsense' && trim((string) setting('adsense_code', '')) !== '')
     {!! setting('adsense_code') !!}
     @endif
-    @if(setting('custom_web_ads_status', '0') === '1' && trim((string) setting('custom_web_ads_header_script', '')) !== '')
+    @if(setting_enabled('custom_web_ads_status') && trim((string) setting('custom_web_ads_header_script', '')) !== '')
     {!! setting('custom_web_ads_header_script') !!}
     @endif
 </head>
@@ -256,7 +256,7 @@
     </header>
 
     @include('layouts.partials.ad-slot', ['slot' => 'below_header'])
-    @if(setting('custom_web_ads_status', '0') === '1' && trim((string) setting('custom_web_ads_banner_code', '')) !== '')
+    @if(setting_enabled('custom_web_ads_status') && trim((string) setting('custom_web_ads_banner_code', '')) !== '')
     <div class="ad-slot ad-slot-custom-banner" data-ad-slot="custom_banner" style="max-width: 1120px; margin: 16px auto; padding: 0 16px; display: flex; justify-content: center; overflow: hidden;">
         {!! setting('custom_web_ads_banner_code') !!}
     </div>

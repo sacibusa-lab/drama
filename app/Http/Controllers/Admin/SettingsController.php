@@ -155,6 +155,12 @@ class SettingsController extends Controller
             if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
         }
         log_activity('update', 'Updated ads settings.', $request->user());
+        if ($request->filled('_return_tab')) {
+            $query = ['tab' => (string) $request->input('_return_tab')];
+            if ($request->filled('_ads_subtab')) $query['adsSubTab'] = (string) $request->input('_ads_subtab');
+            if ($request->filled('_ads_platform')) $query['adsPlatform'] = (string) $request->input('_ads_platform');
+            return redirect('/settings?' . http_build_query($query))->with('success', 'Ads settings saved.');
+        }
         return back()->with('success', 'Ads settings saved.');
     }
 
