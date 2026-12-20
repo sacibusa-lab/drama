@@ -13,7 +13,7 @@
     $defaultId = $defaultPkg?->id;
     $defaultName = $defaultPkg?->name ?? '';
 @endphp
-<div x-data="{ type: '{{ $defaultType }}', id: {{ $defaultId ?? 'null' }}, name: @js($defaultName), amount: {{ (float) $defaultAmount }}, gateway: 'stripe', pick(type, id, name, amount) { this.type = type; this.id = id; this.name = name; this.amount = Number(amount); }, is(type, id) { return this.type === type && this.id === id; }, money(v) { return '$' + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }" class="site-container pt-8 sm:pt-10 pb-16">
+<div x-data="{ type: '{{ $defaultType }}', id: {{ $defaultId ?? 'null' }}, name: @js($defaultName), amount: {{ (float) $defaultAmount }}, gateway: @js($gateways[0] ?? ''), pick(type, id, name, amount) { this.type = type; this.id = id; this.name = name; this.amount = Number(amount); }, is(type, id) { return this.type === type && this.id === id; }, money(v) { return '$' + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }" class="site-container pt-8 sm:pt-10 pb-16">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="text-2xl sm:text-3xl lg:text-[clamp(28px,1.9vw,40px)] font-bold tracking-tight text-white">Top Up</h1>
@@ -77,11 +77,14 @@
             <input type="hidden" name="item_type" :value="type">
             <input type="hidden" name="item_id" :value="id">
             <input type="hidden" name="gateway" :value="gateway">
+            @if(empty($gateways))
+            <div class="rounded-2xl border border-zinc-800 bg-zinc-900/40 px-4 py-5 text-sm text-zinc-400">No payment methods are currently available. Please try again later.</div>
+            @endif
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 min-[1800px]:grid-cols-6 gap-2.5 sm:gap-3" role="radiogroup">
                 @foreach($gateways as $gw)
-                @php $label = ['stripe'=>'Stripe','paypal'=>'PayPal','flutterwave'=>'Flutterwave','razorpay'=>'Razorpay'][$gw]; $sub = $gw === 'stripe' ? 'Credit Card' : ''; @endphp
+                @php $label = ['paystack'=>'Paystack','stripe'=>'Stripe','paypal'=>'PayPal','flutterwave'=>'Flutterwave','razorpay'=>'Razorpay'][$gw] ?? ucfirst($gw); $sub = ['paystack'=>'Card · Bank · USSD','stripe'=>'Credit Card'][$gw] ?? ''; @endphp
                 <button type="button" role="radio" @click="gateway = '{{ $gw }}'" :aria-checked="gateway === '{{ $gw }}'" class="pay-tile flex h-16 items-center gap-3 rounded-2xl px-3 text-start transition" :class="gateway === '{{ $gw }}' ? 'is-picked' : ''">
-                    <img src="{{ asset('img/payments/' . $gw . '.png') }}" alt="" class="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-1.5">
+                    <img src="{{ asset('img/payments/' . $gw . (($gw === 'paystack') ? '.svg' : '.png')) }}" alt="" class="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-1.5">
                     <span class="min-w-0 flex-1 leading-tight"><span class="block truncate text-[15px] font-semibold text-white">{{ $label }}</span>@if($sub)<span class="block truncate text-[12px] text-zinc-500">{{ $sub }}</span>@endif</span>
                     <span class="pay-radio" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 12.5 3.5 3.5 7.5-8"/></svg></span>
                 </button>

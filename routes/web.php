@@ -63,6 +63,7 @@ Route::middleware('maintenance')->group(function () {
         Route::get('/wallet', [AccountController::class, 'wallet'])->name('wallet');
         Route::post('/wallet/checkout', [AccountController::class, 'checkout'])->name('wallet.checkout');
         Route::get('/wallet/pay/{transaction}', [AccountController::class, 'showPay'])->name('wallet.pay');
+        Route::get('/wallet/paystack/callback', [AccountController::class, 'paystackCallback'])->name('wallet.paystack.callback');
         Route::post('/wallet/pay/{transaction}/complete', [AccountController::class, 'completePay'])->name('wallet.pay.complete');
         Route::post('/wallet/pay/{transaction}/cancel', [AccountController::class, 'cancelPay'])->name('wallet.pay.cancel');
         Route::get('/wallet/transactions/{transaction}/invoice', [AccountController::class, 'invoice'])->name('wallet.invoice');

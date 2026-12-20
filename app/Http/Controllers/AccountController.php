@@ -12,6 +12,7 @@ use App\Models\SupportTicket;
 use App\Models\SupportTicketMessage;
 use App\Models\Transaction;
 use App\Models\WatchHistory;
+use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -145,7 +146,13 @@ class AccountController extends Controller
         $membershipPackages = MembershipPackage::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
         $transactions = $user->transactions()->take(20)->get();
         $currentVip = $user->isVip() ? $membershipPackages->first() : null;
-        $gateways = ['stripe', 'paypal', 'flutterwave', 'razorpay'];
+        $gatewayConfig = payment_gateways_config();
+        $gateways = [];
+        foreach (['paystack', 'stripe', 'paypal', 'flutterwave', 'razorpay'] as $key) {
+            $cfg = $gatewayConfig[$key] ?? [];
+            $platforms = $cfg['platforms'] ?? ['web'];
+            if (!empty($cfg['enabled']) && in_array('web', (array) $platforms, true)) $gateways[] = $key;
+        }
         return view('user.wallet', compact('user', 'coinPackages', 'membershipPackages', 'transactions', 'currentVip', 'gateways'));
     }
 
@@ -155,7 +162,7 @@ class AccountController extends Controller
         $data = $request->validate([
             'item_type' => ['required', 'in:coins,membership'],
             'item_id' => ['required', 'integer'],
-            'gateway' => ['required', 'string', 'in:stripe,paypal,flutterwave,razorpay'],
+            'gateway' => ['required', 'string', 'in:paystack,stripe,paypal,flutterwave,razorpay'],
         ]);
         if ($data['item_type'] === 'coins') {
             $pkg = CoinPackage::where('is_active', true)->findOrFail($data['item_id']);
@@ -181,8 +188,8 @@ class AccountController extends Controller
             'currency' => $currency,
             'gateway' => $data['gateway'],
             'status' => 'pending',
-            'provider_ref' => strtoupper($data['gateway']) . '-' . strtoupper((string) Str::ulid()),
-            'payload' => ['checkout' => 'local-demo'],
+            'provider_ref' => $data['gateway'] === 'paystack' ? (string) Str::ulid() : strtoupper($data['gateway']) . '-' . strtoupper((string) Str::ulid()),
+            'payload' => ['checkout' => $data['gateway'] === 'paystack' ? 'paystack' : 'local-demo'],
         ]);
         return redirect('/wallet/pay/' . $tx->id);
     }
@@ -191,13 +198,71 @@ class AccountController extends Controller
     {
         if ($transaction->user_id !== $request->user()->id) abort(403);
         if ($transaction->status !== 'pending') return redirect('/wallet');
+        if ($transaction->gateway === 'paystack') {
+            $result = PaystackService::initialize($transaction, route('wallet.paystack.callback'), $request->user()->email);
+            if (!empty($result['status']) && !empty($result['authorization_url'])) {
+                return redirect()->away($result['authorization_url']);
+            }
+            return redirect('/wallet')->with('error', $result['message'] ?? 'Unable to start Paystack payment.');
+        }
+        if (app()->environment('production')) {
+            return redirect('/wallet')->with('error', ucfirst($transaction->gateway) . ' checkout is not available on this website.');
+        }
         return view('user.pay', compact('transaction'));
+    }
+
+    public function paystackCallback(Request $request)
+    {
+        $reference = (string) ($request->query('reference') ?? $request->query('trxref') ?? '');
+        if ($reference === '') return redirect('/wallet')->with('error', 'Missing payment reference.');
+        $transaction = Transaction::find($reference);
+        if (!$transaction) return redirect('/wallet')->with('error', 'Payment reference not found.');
+        if (auth()->check() && $transaction->user_id !== auth()->id()) abort(403);
+        if ($transaction->status === 'paid') return redirect('/wallet')->with('success', 'Payment already confirmed.');
+        $result = PaystackService::verify($reference);
+        if (empty($result['status'])) {
+            return redirect('/wallet')->with('error', $result['message'] ?? 'Unable to verify payment.');
+        }
+        $data = $result['data'];
+        $status = strtolower((string) ($data['status'] ?? ''));
+        if ($status === 'success') {
+            $paidAmount = (int) ($data['amount'] ?? 0);
+            $expected = (int) round((float) $transaction->amount * 100);
+            if ($paidAmount > 0 && $paidAmount < $expected) {
+                return redirect('/wallet')->with('error', 'Paid amount does not match the order total.');
+            }
+            $payload = is_array($transaction->payload) ? $transaction->payload : [];
+            $payload['paystack_verified'] = [
+                'id' => $data['id'] ?? null,
+                'reference' => $data['reference'] ?? $reference,
+                'status' => $data['status'] ?? null,
+                'amount' => $data['amount'] ?? null,
+                'currency' => $data['currency'] ?? null,
+                'channel' => $data['channel'] ?? null,
+                'paid_at' => $data['paid_at'] ?? null,
+                'gateway_response' => $data['gateway_response'] ?? null,
+            ];
+            mark_transaction_paid($transaction, [
+                'provider_ref' => $data['reference'] ?? $reference,
+                'provider_payment_id' => isset($data['id']) ? (string) $data['id'] : null,
+                'payload' => $payload,
+            ]);
+            return redirect('/wallet')->with('success', 'Payment successful!');
+        }
+        if (in_array($status, ['failed', 'abandoned', 'reversed'], true)) {
+            $transaction->status = 'failed';
+            $transaction->save();
+        }
+        return redirect('/wallet')->with('error', 'Payment was not completed.');
     }
 
     public function completePay(Request $request, Transaction $transaction)
     {
         if ($transaction->user_id !== $request->user()->id) abort(403);
         if ($transaction->status !== 'pending') return redirect('/wallet');
+        if ($transaction->gateway === 'paystack' || app()->environment('production')) {
+            return redirect('/wallet')->with('error', 'This payment must be completed through the payment gateway.');
+        }
         DB::transaction(function () use ($transaction) {
             $transaction->status = 'paid';
             $transaction->paid_at = now();

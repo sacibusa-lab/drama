@@ -248,29 +248,13 @@ class PaymentController extends Controller
 
     private function gatewaysConfig(): array
     {
-        $saved = json_decode((string) setting('payment_gateways', ''), true);
-        $defaults = [
-            'stripe' => ['enabled' => true, 'platforms' => ['web', 'android']],
-            'paypal' => ['enabled' => true, 'platforms' => ['web', 'android'], 'paypal_mode' => 'live'],
-            'flutterwave' => ['enabled' => true, 'platforms' => ['web', 'android']],
-            'razorpay' => ['enabled' => true, 'platforms' => ['web', 'android']],
-            'google_play' => ['enabled' => false, 'platforms' => ['android']],
-            'app_store' => ['enabled' => true, 'platforms' => ['ios']],
-            'deep_link' => ['deep_link_scheme' => 'dramereel'],
-        ];
-        if (is_array($saved)) {
-            foreach ($saved as $k => $v) {
-                if (isset($defaults[$k]) && is_array($v)) $defaults[$k] = array_merge($defaults[$k], $v);
-                else $defaults[$k] = $v;
-            }
-        }
-        return $defaults;
+        return payment_gateways_config();
     }
 
     public function updateGatewayEnv(Request $request)
     {
         $provider = $request->input('provider');
-        $allowed = ['stripe', 'paypal', 'flutterwave', 'razorpay', 'google_play', 'app_store', 'deep_link'];
+        $allowed = ['paystack', 'stripe', 'paypal', 'flutterwave', 'razorpay', 'google_play', 'app_store', 'deep_link'];
         if (!in_array($provider, $allowed, true)) return back()->with('error', 'Unknown payment provider.');
         $config = $this->gatewaysConfig();
         if ($provider === 'deep_link') {

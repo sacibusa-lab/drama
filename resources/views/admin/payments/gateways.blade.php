@@ -4,6 +4,7 @@
 <style>@include('layouts.partials.pg-style')</style>
 @php
     $providers = [
+        'paystack' => ['name' => 'Paystack', 'desc' => 'Cards, bank transfer, USSD and mobile money via Paystack.', 'img' => asset('img/payments/paystack.svg')],
         'stripe' => ['name' => 'Stripe', 'desc' => 'Cards, Apple Pay and Google Pay on the web checkout.', 'img' => asset('img/payments/stripe.png')],
         'paypal' => ['name' => 'PayPal', 'desc' => 'PayPal checkout for web and the mobile apps.', 'img' => asset('img/payments/paypal.png')],
         'flutterwave' => ['name' => 'Flutterwave', 'desc' => 'Cards, mobile money and bank payments in Africa.', 'img' => asset('img/payments/flutterwave.png')],
@@ -12,22 +13,22 @@
         'app_store' => ['name' => 'Apple In-App Purchase', 'desc' => 'In-app purchases for iOS subscriptions and coin packs.', 'img' => null],
     ];
 @endphp
-<div class="pg" x-data="{ tab: 'stripe', go(t) { this.tab = t; } }">
+<div class="pg" x-data="{ tab: 'paystack', go(t) { this.tab = t; } }">
     <div class="pg-head">
         <div><div class="text-[11px] text-slate-400 font-medium mb-1">Home / Payment Gateways</div><h1>Payment Gateways</h1><p>Choose where customers can pay for coins and VIP, and save each provider's credentials.</p></div>
         <div class="pg-kpis">
-            <div class="pg-kpi"><span>Web checkout</span><b>{{ collect(['stripe','paypal','flutterwave','razorpay'])->filter(fn ($k) => !empty($gateways[$k]['enabled']))->count() }} active</b></div>
+            <div class="pg-kpi"><span>Web checkout</span><b>{{ collect(['paystack','stripe','paypal','flutterwave','razorpay'])->filter(fn ($k) => !empty($gateways[$k]['enabled']))->count() }} active</b></div>
             <div class="pg-kpi"><span>In-app stores</span><b>{{ collect(['google_play','app_store'])->filter(fn ($k) => !empty($gateways[$k]['enabled']))->count() }} active</b></div>
         </div>
     </div>
     <div class="pg-layout">
         <nav class="pg-nav" aria-label="Gateways">
             <div class="pg-nav-group">Web checkout</div>
-            @foreach(['stripe','paypal','flutterwave','razorpay'] as $key)
-            @php $g = $gateways[$key] ?? []; $enabled = !empty($g['enabled']); @endphp
+            @foreach(['paystack','stripe','paypal','flutterwave','razorpay'] as $key)
+            @php $g = $gateways[$key] ?? []; $enabled = !empty($g['enabled']); $ready = ($key === 'paystack') ? ($enabled && !empty($g['paystack_secret_key'])) : $enabled; @endphp
             <button type="button" class="pg-nav-item" :class="tab === '{{ $key }}' && 'is-active'" @click="go('{{ $key }}')">
                 <span class="pg-logo pg-logo-sm"><img src="{{ $providers[$key]['img'] }}" alt=""></span>
-                <span class="pg-nav-text"><b>{{ $providers[$key]['name'] }}</b><span class="pg-state {{ $enabled ? 'is-live' : 'is-setup' }}"><i></i>{{ $enabled ? 'Active' : 'Needs setup' }}</span></span>
+                <span class="pg-nav-text"><b>{{ $providers[$key]['name'] }}</b><span class="pg-state {{ $ready ? 'is-live' : 'is-setup' }}"><i></i>{{ $ready ? 'Active' : 'Needs setup' }}</span></span>
                 <span class="pg-nav-plat">
                     <i data-lucide="globe" title="Web" class="{{ in_array('web', $g['platforms'] ?? [], true) ? 'is-on' : '' }}"></i>
                     <i data-lucide="smartphone" title="Android app" class="{{ in_array('android', $g['platforms'] ?? [], true) ? 'is-on' : '' }}"></i>
@@ -46,7 +47,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.6ZM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>
                     @endif
                 </span>
-                <span class="pg-nav-text"><b>{{ $providers[$key]['name'] }}</b><span class="pg-state {{ $enabled ? 'is-live' : 'is-setup' }}"><i></i>{{ $enabled ? 'Active' : 'Needs setup' }}</span></span>
+                <span class="pg-nav-text"><b>{{ $providers[$key]['name'] }}</b><span class="pg-state {{ $ready ? 'is-live' : 'is-setup' }}"><i></i>{{ $ready ? 'Active' : 'Needs setup' }}</span></span>
                 <span class="pg-nav-plat"><i data-lucide="{{ $key === 'google_play' ? 'smartphone' : 'apple' }}" class="is-on"></i></span>
             </button>
             @endforeach
@@ -55,6 +56,10 @@
         <div class="pg-main">
             @php
                 $standard = [
+                    'paystack' => ['desc' => $providers['paystack']['desc'], 'fields' => [
+                        ['label' => 'Secret Key', 'name' => 'paystack_secret_key'],
+                        ['label' => 'Public Key', 'name' => 'paystack_public_key'],
+                    ], 'webhook' => url('/api/webhooks/paystack')],
                     'stripe' => ['desc' => $providers['stripe']['desc'], 'fields' => [
                         ['label' => 'Secret Key', 'name' => 'stripe_secret_key'],
                         ['label' => 'Webhook Secret', 'name' => 'stripe_webhook_secret'],
@@ -76,12 +81,12 @@
                 ];
             @endphp
             @foreach($standard as $key => $meta)
-            @php $g = $gateways[$key] ?? []; $enabled = !empty($g['enabled']); $name = $providers[$key]['name']; @endphp
+            @php $g = $gateways[$key] ?? []; $enabled = !empty($g['enabled']); $ready = ($key === 'paystack') ? ($enabled && !empty($g['paystack_secret_key'])) : $enabled; $name = $providers[$key]['name']; @endphp
             <form x-show="tab === '{{ $key }}'" x-cloak method="POST" action="{{ url('/payments/gateways/env') }}" class="pg-panel">@csrf
                 <input type="hidden" name="provider" value="{{ $key }}">
                 <div class="pg-panel-head">
                     <span class="pg-logo pg-logo-lg"><img src="{{ $providers[$key]['img'] }}" alt=""></span>
-                    <div class="pg-panel-title"><div class="pg-title-line"><h2>{{ $name }}</h2><span class="pg-state pg-state-pill {{ $enabled ? 'is-live' : 'is-setup' }}"><i></i>{{ $enabled ? 'Active' : 'Needs setup' }}</span></div><p>{{ $meta['desc'] }}</p></div>
+                    <div class="pg-panel-title"><div class="pg-title-line"><h2>{{ $name }}</h2><span class="pg-state pg-state-pill {{ $ready ? 'is-live' : 'is-setup' }}"><i></i>{{ $ready ? 'Active' : 'Needs setup' }}</span></div><p>{{ $meta['desc'] }}</p></div>
                     <label class="pg-switch" title="Enable {{ $name }}"><input type="checkbox" name="enabled" value="1" {{ $enabled ? 'checked' : '' }}><span class="pg-switch-track"><span></span></span><span class="pg-switch-label">Enabled</span></label>
                 </div>
                 <div class="pg-rows">
@@ -98,6 +103,9 @@
                         <div><label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">{{ $field['label'] }}</label><input type="text" name="{{ $field['name'] }}" value="{{ $g[$field['name']] ?? '' }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm"></div>
                         @endforeach
                     </div></div></div>
+                    @if($key === 'paystack')
+                    <div class="pg-row"><div class="pg-row-label"><h3>Callback &amp; verification</h3><p>Paystack returns customers to this website after payment, then the order is verified with Paystack before coins or VIP are credited.</p></div><div class="pg-row-body"><div class="pg-note" style="margin:0;"><i data-lucide="info"></i><span>Add the webhook endpoint below in Paystack Dashboard → Settings → API Keys &amp; Webhooks, then enable the <code>charge.success</code> event. Amounts are sent in the smallest currency unit (e.g. kobo/cents).</span></div></div></div>
+                    @endif
                     <div class="pg-row"><div class="pg-row-label"><h3>Webhook endpoint</h3><p>Add this URL in the provider dashboard so payments are confirmed automatically.</p></div><div class="pg-row-body"><div class="pg-copy" x-data="{ done: false }"><code>{{ $meta['webhook'] }}</code><button type="button" @click="navigator.clipboard && navigator.clipboard.writeText('{{ $meta['webhook'] }}'); done = true; setTimeout(() => done = false, 1500)"><i data-lucide="copy" x-show="!done"></i><i data-lucide="check" x-show="done" x-cloak></i><span x-text="done ? 'Copied' : 'Copy'">Copy</span></button></div></div></div>
                 </div>
                 <div class="pg-foot"><span>Changes apply right after saving.</span><button type="submit" class="pg-btn"><i data-lucide="save"></i>Save {{ $name }}</button></div>

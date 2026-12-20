@@ -6,25 +6,7 @@ use Illuminate\Support\Facades\Schema;
 if (!function_exists('setting')) {
     function setting(string $key, $default = null)
     {
-        static $cache = null;
-        if ($cache === null) {
-            $cache = [];
-            try {
-                if (Schema::hasTable('settings')) {
-                    $cache = Setting::pluck('value', 'key')->all();
-                }
-            } catch (\Throwable $e) {
-                $cache = [];
-            }
-        }
-        if (array_key_exists($key, $cache)) {
-            $val = $cache[$key];
-            if (is_string($val) && in_array($val, ['__TRUE__', '__FALSE__'], true)) {
-                return $val === '__TRUE__';
-            }
-            return $val;
-        }
-        return $default;
+        return \App\Support\SettingStore::get($key, $default);
     }
 }
 
@@ -42,6 +24,7 @@ if (!function_exists('setting_put')) {
         if (is_bool($value)) $value = $value ? '1' : '0';
         if (is_array($value)) $value = json_encode($value, JSON_UNESCAPED_UNICODE);
         Setting::updateOrCreate(['key' => $key], ['value' => $value, 'group' => $group]);
+        \App\Support\SettingStore::set($key, $value);
     }
 }
 
@@ -177,5 +160,32 @@ if (!function_exists('mark_transaction_paid')) {
                 log_activity('payment', 'Payment completed for order ' . $transaction->id . '.', $user);
             }
         });
+    }
+}
+
+if (!function_exists('payment_gateways_config')) {
+    function payment_gateways_config(): array
+    {
+        $saved = json_decode((string) setting('payment_gateways', ''), true);
+        $defaults = [
+            'paystack' => ['enabled' => true, 'platforms' => ['web']],
+            'stripe' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'paypal' => ['enabled' => true, 'platforms' => ['web', 'android'], 'paypal_mode' => 'live'],
+            'flutterwave' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'razorpay' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'google_play' => ['enabled' => false, 'platforms' => ['android']],
+            'app_store' => ['enabled' => true, 'platforms' => ['ios']],
+            'deep_link' => ['deep_link_scheme' => 'dramereel'],
+        ];
+        if (is_array($saved)) {
+            foreach ($saved as $key => $value) {
+                if (is_array($value) && isset($defaults[$key]) && $key !== 'deep_link') {
+                    $defaults[$key] = array_merge($defaults[$key], $value);
+                } else {
+                    $defaults[$key] = $value;
+                }
+            }
+        }
+        return $defaults;
     }
 }

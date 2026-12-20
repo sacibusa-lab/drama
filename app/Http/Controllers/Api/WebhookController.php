@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Services\PaystackService;
 use Illuminate\Http\Request;
 
 class WebhookController extends Controller
@@ -88,6 +89,45 @@ class WebhookController extends Controller
             if ($tx) mark_transaction_paid($tx, ['provider_ref' => $payload['transactionId'] ?? null]);
         }
         log_activity('webhook', 'App Store webhook received.');
+        return response()->json(['received' => true]);
+    }
+
+    public function paystack(Request $request)
+    {
+        $raw = $request->getContent();
+        $signature = $request->header('x-paystack-signature');
+        if (!PaystackService::verifySignature($raw, $signature)) {
+            return response()->json(['status' => 'invalid signature'], 401);
+        }
+        $payload = json_decode($raw, true);
+        if (!is_array($payload)) $payload = $request->all();
+        $event = (string) ($payload['event'] ?? '');
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        if ($event === 'charge.success' && !empty($data['reference'])) {
+            $tx = Transaction::find((string) $data['reference']);
+            if ($tx && $tx->status !== 'paid') {
+                $paid = (int) ($data['amount'] ?? 0);
+                $expected = (int) round((float) $tx->amount * 100);
+                if ($paid === 0 || $paid >= $expected) {
+                    $txPayload = is_array($tx->payload) ? $tx->payload : [];
+                    $txPayload['paystack_webhook'] = [
+                        'event' => $event,
+                        'id' => $data['id'] ?? null,
+                        'reference' => $data['reference'] ?? null,
+                        'amount' => $data['amount'] ?? null,
+                        'currency' => $data['currency'] ?? null,
+                        'channel' => $data['channel'] ?? null,
+                        'paid_at' => $data['paid_at'] ?? null,
+                    ];
+                    mark_transaction_paid($tx, [
+                        'provider_ref' => $data['reference'] ?? null,
+                        'provider_payment_id' => isset($data['id']) ? (string) $data['id'] : null,
+                        'payload' => $txPayload,
+                    ]);
+                }
+            }
+        }
+        log_activity('webhook', 'Paystack webhook received: ' . ($event ?: 'unknown'));
         return response()->json(['received' => true]);
     }
 }

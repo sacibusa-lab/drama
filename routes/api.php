@@ -15,6 +15,7 @@ Route::prefix('v1')->group(function () {
 });
 
 Route::prefix('webhooks')->group(function () {
+    Route::post('/paystack', [WebhookController::class, 'paystack']);
     Route::post('/stripe', [WebhookController::class, 'stripe']);
     Route::post('/paypal', [WebhookController::class, 'paypal']);
     Route::post('/flutterwave', [WebhookController::class, 'flutterwave']);
