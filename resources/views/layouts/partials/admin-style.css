@@ -1,0 +1,111 @@
+
+:root, .dark {
+  --color-rose-50: #faf5f6;
+  --color-primary-50: #faf5f6;
+  --color-rose-100: #f6e4e8;
+  --color-primary-100: #f6e4e8;
+  --color-rose-200: #f2c9d2;
+  --color-primary-200: #f2c9d2;
+  --color-rose-300: #eea0b1;
+  --color-primary-300: #eea0b1;
+  --color-rose-400: #e96784;
+  --color-primary-400: #e96784;
+  --color-rose-500: #e5345b;
+  --color-primary-500: #e5345b;
+  --color-rose-600: #e11d48;
+  --color-primary-600: #e11d48;
+  --color-rose-700: #b21538;
+  --color-primary-700: #b21538;
+  --color-rose-800: #8d112c;
+  --color-primary-800: #8d112c;
+  --color-rose-900: #6b0f23;
+  --color-primary-900: #6b0f23;
+  --color-rose-950: #3e0a15;
+  --color-primary-950: #3e0a15;
+  --accent-primary: #e11d48;
+  --accent-hover: #e5345b;
+  --accent-light: #f6e4e8;
+  --ring-color: color-mix(in srgb, #e11d48 25%, transparent);
+  --primary-gradient: linear-gradient(135deg, #e11d48 0%, #f97316 100%);
+  --primary-color-to: #f97316;
+}
+.shadow-rose-600\/10, .shadow-primary-600\/10 { --tw-shadow-color: color-mix(in srgb, #e11d48 10%, transparent); }
+.shadow-rose-600\/20, .shadow-primary-600\/20 { --tw-shadow-color: color-mix(in srgb, #e11d48 20%, transparent); }
+.shadow-rose-600\/25, .shadow-primary-600\/25 { --tw-shadow-color: color-mix(in srgb, #e11d48 25%, transparent); }
+.shadow-rose-600\/30, .shadow-primary-600\/30 { --tw-shadow-color: color-mix(in srgb, #e11d48 30%, transparent); }
+.shadow-rose-600\/40, .shadow-primary-600\/40 { --tw-shadow-color: color-mix(in srgb, #e11d48 40%, transparent); }
+.shadow-rose-600\/50, .shadow-primary-600\/50 { --tw-shadow-color: color-mix(in srgb, #e11d48 50%, transparent); }
+button.bg-rose-600, a.bg-rose-600, .btn-primary-gradient, .bg-rose-600 {
+  background-image: linear-gradient(135deg, #e11d48 0%, #f97316 100%) !important;
+}
+button.bg-rose-600:hover, a.bg-rose-600:hover, .btn-primary-gradient:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 6px 20px -2px color-mix(in srgb, #e11d48 40%, transparent), 0 4px 12px 0 color-mix(in srgb, #f97316 30%, transparent) !important;
+}
+.text-gradient-primary {
+  background: linear-gradient(135deg, #e11d48 0%, #f97316 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:root, .dark {
+  --color-indigo-50: #faf5f6;
+  --color-indigo-100: #f6e4e8;
+  --color-indigo-200: #f2c9d2;
+  --color-indigo-300: #eea0b1;
+  --color-indigo-400: #e96784;
+  --color-indigo-500: #e5345b;
+  --color-indigo-600: #e11d48;
+  --color-indigo-700: #b21538;
+  --color-indigo-800: #8d112c;
+  --color-indigo-900: #6b0f23;
+  --color-indigo-950: #3e0a15;
+  --brand-gold: #F5B942;
+  --font-display: 'Lexend', 'Inter', system-ui, sans-serif;
+}
+.dark {
+  --bg-app: #0B0B10;
+  --bg-card: #14141C;
+  --bg-sidebar: #0E0E15;
+  --bg-topbar: rgba(11, 11, 16, 0.82);
+  --border-color: #24242F;
+  --text-primary: #F4F1EA;
+  --text-secondary: #C9C6BE;
+  --text-muted: #9A9AA8;
+  --color-zinc-50: #F7F5F0;
+  --color-zinc-100: #F4F1EA;
+  --color-zinc-200: #E4E0D6;
+  --color-zinc-300: #C9C6BE;
+  --color-zinc-400: #A6A6B3;
+  --color-zinc-500: #7C7C8F;
+  --color-zinc-600: #55556A;
+  --color-zinc-700: #34343F;
+  --color-zinc-800: #24242F;
+  --color-zinc-900: #14141C;
+  --color-zinc-950: #0B0B10;
+}
+:root:not(.dark) {
+  --bg-app: #F8F7F4;
+  --border-color: #E7E4DD;
+}
+h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.dark ::-webkit-scrollbar-thumb { background: #2E2E3A; }
+input[type=checkbox], input[type=radio], input[type=range], progress { accent-color: #e11d48; }
+.dark { color-scheme: dark; }
+.linear-card-hover:hover { box-shadow: 0 6px 24px -6px color-mix(in srgb, #e11d48 30%, transparent); }
+
+[x-cloak] { display: none !important; }
+
+@keyframes bellWobble {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(18deg); }
+    30% { transform: rotate(-18deg); }
+    45% { transform: rotate(12deg); }
+    60% { transform: rotate(-12deg); }
+    75% { transform: rotate(6deg); }
+    85% { transform: rotate(-6deg); }
+}
+.animate-bell-wobble {
+    animation: bellWobble 2s infinite ease-in-out;
+    transform-origin: top center;
+    display: inline-block;
+}

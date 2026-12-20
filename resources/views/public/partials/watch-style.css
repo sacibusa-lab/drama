@@ -1,0 +1,873 @@
+
+        /* Player Loading Animation (Compact clean color-fill logo effect) */
+        .player-loading-logo-box {
+            position: relative;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @media (min-width: 640px) {
+            .player-loading-logo-box {
+                width: 48px;
+                height: 48px;
+            }
+        }
+        .player-loading-logo-base {
+            position: absolute;
+            inset: 0;
+            -webkit-mask-image: var(--loader-logo-url);
+            mask-image: var(--loader-logo-url);
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
+            background-color: rgba(255, 255, 255, 0.22);
+        }
+        .player-loading-logo-fill {
+            position: absolute;
+            inset: 0;
+            -webkit-mask-image: var(--loader-logo-url);
+            mask-image: var(--loader-logo-url);
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
+            background: linear-gradient(to top, var(--accent-primary, #f43f5e) 0%, var(--primary-color-to, var(--accent-primary, #f43f5e)) 75%, #ffffff 100%);
+            animation: player-liquid-wave-fill 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        @keyframes player-liquid-wave-fill {
+            0% {
+                clip-path: polygon(0% 100%, 100% 100%, 100% 100%, 0% 100%);
+                transform: scale(0.96);
+                opacity: 0.8;
+            }
+            30% {
+                clip-path: polygon(0% 68%, 28% 60%, 55% 72%, 80% 64%, 100% 69%, 100% 100%, 0% 100%);
+            }
+            60% {
+                clip-path: polygon(0% 34%, 25% 42%, 52% 30%, 78% 38%, 100% 32%, 100% 100%, 0% 100%);
+                transform: scale(1.02);
+                opacity: 1;
+            }
+            85%, 100% {
+                clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* FlexTV 2-Half Split Watch Page Layout */
+        .watch-page-container {
+            width: 100% !important;
+            max-width: 1560px !important;
+            margin: 0 auto !important;
+            padding: 0.75rem 1.25rem 2rem 1.25rem !important;
+            min-height: calc(100vh - 80px) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+        }
+        @media (min-width: 640px) {
+            .watch-page-container {
+                padding: 1rem 1.5rem 2.5rem 1.5rem !important;
+            }
+        }
+        .watch-main-grid {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 1.25rem !important;
+            width: 100% !important;
+        }
+        @media (min-width: 1024px) {
+            .watch-main-grid {
+                flex-direction: row !important;
+                align-items: stretch !important;
+                justify-content: center !important;
+                gap: 0 !important;
+                height: calc(100vh - 90px) !important;
+                min-height: 680px !important;
+                max-height: 880px !important;
+            }
+        }
+
+        /* Left Half: Spacious Black Theater Area */
+        .watch-theater-area {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+            background-color: #000000 !important;
+            border-radius: 1.25rem !important;
+            position: relative !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+            width: 100% !important;
+            height: 100% !important;
+            border: 1px solid rgba(255, 255, 255, 0.06) !important;
+            padding: 0 40px !important;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
+        }
+        @media (min-width: 1024px) {
+            .watch-theater-area {
+                border-top-left-radius: 1.25rem !important;
+                border-bottom-left-radius: 1.25rem !important;
+                border-top-right-radius: 0 !important;
+                border-bottom-right-radius: 0 !important;
+                border-right: none !important;
+            }
+            [dir="rtl"] .watch-theater-area {
+                border-top-right-radius: 1.25rem !important;
+                border-bottom-right-radius: 1.25rem !important;
+                border-top-left-radius: 0 !important;
+                border-bottom-left-radius: 0 !important;
+                border-left: none !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+            }
+        }
+        @media (max-width: 1023px) {
+            .watch-main-grid {
+                width: 100% !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                gap: 1.25rem !important;
+            }
+            .watch-theater-area {
+                width: 100% !important;
+                max-width: 440px !important;
+                height: min(calc(100vw * 16 / 9), calc(100vh - 120px)) !important;
+                min-height: 480px !important;
+                aspect-ratio: 9 / 16 !important;
+                padding: 0 !important;
+                margin: 0 auto !important;
+                border-radius: 1.25rem !important;
+                border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+            #drama-player-shell {
+                width: 100% !important;
+                height: 100% !important;
+                max-width: 100% !important;
+                max-height: 100% !important;
+                aspect-ratio: 9 / 16 !important;
+                border-radius: 1.25rem !important;
+            }
+            .watch-content-card {
+                width: 100% !important;
+                max-width: 440px !important;
+                border-radius: 1.25rem !important;
+                border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            }
+        }
+
+        /* Global Hidden Helper */
+        .hidden { display: none !important; }
+
+        /* Outside Close Button in Top-Right of Theater */
+        .theater-close-btn {
+            position: absolute !important;
+            top: 14px !important;
+            right: 14px !important;
+            left: auto !important;
+            z-index: 30 !important;
+            width: 36px !important;
+            height: 36px !important;
+            border-radius: 50% !important;
+            background: rgba(20, 20, 25, 0.7) !important;
+            border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: all 0.2s ease !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
+            text-decoration: none !important;
+        }
+        .theater-close-btn:hover {
+            background: rgba(255, 255, 255, 0.2) !important;
+            transform: scale(1.08) !important;
+        }
+        [dir="rtl"] .theater-close-btn {
+            right: auto !important;
+            left: 14px !important;
+        }
+
+        /* Centered 9:16 Video Player Shell */
+        #drama-player-shell {
+            position: relative !important;
+            height: 100% !important;
+            max-height: 100% !important;
+            width: auto !important;
+            aspect-ratio: 9 / 16 !important;
+            max-width: 100% !important;
+            background-color: #000000 !important;
+            overflow: hidden !important;
+            user-select: none !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.9) !important;
+        }
+
+        .drama-media {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+        }
+
+        /* Phones & tablets: the theater area is already 9:16, so the player shell simply fills it
+           with its four offsets. Sizing it with height:100% + aspect-ratio inside the flex theater
+           made Safari on iPhone collapse the shell to 0x0 (sound played, picture never showed). */
+        @media (max-width: 1023px) {
+            .watch-theater-area > #drama-player-shell {
+                position: absolute !important;
+                top: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                width: auto !important;
+                height: auto !important;
+                max-width: none !important;
+                max-height: none !important;
+                aspect-ratio: auto !important;
+            }
+        }
+        .watch-theater-area > #drama-player-shell {
+            flex-shrink: 0 !important;
+        }
+
+        /* Top Watermark Logo Inside Player */
+        .player-watermark {
+            position: absolute !important;
+            top: 14px !important;
+            left: 14px !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            opacity: 0.65 !important;
+            user-select: none !important;
+            pointer-events: none !important;
+            z-index: 25 !important;
+        }
+        [dir="rtl"] .player-watermark {
+            left: auto !important;
+            right: 14px !important;
+        }
+
+        /* Floating Chevrons Inside Theater Area (Right Side) */
+        .theater-chevrons {
+            display: none !important;
+        }
+        @media (min-width: 1024px) {
+            .theater-chevrons {
+                position: absolute !important;
+                right: 16px !important;
+                top: 50% !important;
+                transform: translateY(-50%) !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 10px !important;
+                z-index: 35 !important;
+            }
+            [dir="rtl"] .theater-chevrons {
+                right: auto !important;
+                left: 16px !important;
+            }
+        }
+        .chevron-btn {
+            width: 38px !important;
+            height: 38px !important;
+            border-radius: 50% !important;
+            background-color: #181822 !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            color: #d1d1dc !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            transition: all 0.2s ease !important;
+            text-decoration: none !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5) !important;
+        }
+        .chevron-btn:hover {
+            background-color: #272736 !important;
+            color: #ffffff !important;
+            transform: scale(1.1) !important;
+            border-color: rgba(255, 255, 255, 0.25) !important;
+        }
+        .chevron-btn.disabled {
+            opacity: 0.25 !important;
+            cursor: not-allowed !important;
+            pointer-events: none !important;
+        }
+
+        /* Right Half: FlexTV Enclosed Dark Metadata Hub */
+        .watch-content-card {
+            width: 480px !important;
+            max-width: 500px !important;
+            height: 100% !important;
+            background: #141419 !important;
+            border: 1px solid rgba(255, 255, 255, 0.06) !important;
+            border-radius: 1.25rem !important;
+            padding: 1.5rem !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow-y: auto !important;
+            flex-shrink: 0 !important;
+            box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.7) !important;
+        }
+        @media (min-width: 1024px) {
+            .watch-content-card {
+                border-top-left-radius: 0 !important;
+                border-bottom-left-radius: 0 !important;
+                border-top-right-radius: 1.25rem !important;
+                border-bottom-right-radius: 1.25rem !important;
+                border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+            }
+            [dir="rtl"] .watch-content-card {
+                border-top-right-radius: 0 !important;
+                border-bottom-right-radius: 0 !important;
+                border-top-left-radius: 1.25rem !important;
+                border-bottom-left-radius: 1.25rem !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+                border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+            }
+        }
+        @media (max-width: 1023px) {
+            .watch-content-card {
+                width: 100% !important;
+                max-width: 440px !important;
+                height: auto !important;
+            }
+        }
+        .watch-content-card::-webkit-scrollbar {
+            width: 4px;
+        }
+        .watch-content-card::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 4px;
+        }
+
+        /* 6-Column Episode Grid (FlexTV Matrix) */
+        .episode-grid-6 {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+            gap: 7px !important;
+        }
+        @media (max-width: 639px) {
+            .episode-grid-6 {
+                grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+                gap: 6px !important;
+            }
+        }
+
+        /* Episode Button Tiles */
+        .ep-tile {
+            position: relative !important;
+            height: 46px !important;
+            border-radius: 8px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-decoration: none !important;
+            transition: all 0.15s ease !important;
+            user-select: none !important;
+            border: 1px solid transparent !important;
+            padding: 0 !important;
+        }
+        .ep-tile .ep-num {
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            font-family: inherit !important;
+            letter-spacing: -0.01em !important;
+            text-align: center !important;
+            display: inline-block !important;
+        }
+        .ep-tile.inactive {
+            background-color: #1a1a24 !important;
+            border-color: rgba(255, 255, 255, 0.04) !important;
+            color: #f1f1f5 !important;
+        }
+        .ep-tile.inactive:hover {
+            background-color: #272736 !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.18) !important;
+            transform: translateY(-1px);
+        }
+        .ep-tile.locked {
+            background-color: #171720 !important;
+            border-color: rgba(255, 255, 255, 0.03) !important;
+            color: #8b8b9e !important;
+        }
+        .ep-tile.locked:hover {
+            background-color: #21212e !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
+        }
+        .ep-tile.locked .ep-num {
+            color: #8b8b9e !important;
+        }
+        .ep-tile.locked:hover .ep-num {
+            color: #ffffff !important;
+        }
+        .ep-tile.locked:hover .ep-lock-icon {
+            color: #ffffff !important;
+        }
+        .ep-tile.active {
+            background: #251624 !important;
+            color: #ffffff !important;
+            border: 1.5px solid var(--accent-primary) !important;
+            box-shadow: 0 0 16px rgba(255, 45, 85, 0.25) !important;
+        }
+        .ep-tile.active .ep-num {
+            color: #ffffff !important;
+            font-weight: 800 !important;
+        }
+        .ep-lock-icon {
+            position: absolute !important;
+            top: 4px !important;
+            right: 4px !important;
+            color: #717182 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            pointer-events: none !important;
+            line-height: 1 !important;
+        }
+        [dir="rtl"] .ep-lock-icon {
+            right: auto !important;
+            left: 4px !important;
+        }
+        .ep-lock-icon svg, .ep-lock-icon i {
+            width: 11px !important;
+            height: 11px !important;
+            stroke-width: 2.2 !important;
+        }
+
+        /* Genre Pill Badge (FlexTV Warm Dark Pills) */
+        .genre-badge {
+            padding: 5px 12px !important;
+            background-color: #282622 !important;
+            border: 1px solid rgba(255, 255, 255, 0.04) !important;
+            color: #ebdbc7 !important;
+            font-size: 12px !important;
+            font-weight: 500 !important;
+            border-radius: 6px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            line-height: 1.2 !important;
+            text-decoration: none !important;
+            user-select: none !important;
+            transition: all 0.2s ease !important;
+        }
+        .genre-badge:hover {
+            background-color: #35322c !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        /* Floating TikTok / FlexTV Social Actions */
+        .player-floating-actions {
+            position: absolute !important;
+            right: 12px !important;
+            bottom: 60px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            gap: 14px !important;
+            z-index: 25 !important;
+        }
+        [dir="rtl"] .player-floating-actions {
+            right: auto !important;
+            left: 12px !important;
+        }
+
+        /* Floating Episodes Button: visible on mobile, hidden on desktop (already in side card), visible in fullscreen */
+        .episodes-floating-btn {
+            display: flex !important;
+        }
+        @media (min-width: 1024px) {
+            .episodes-floating-btn {
+                display: none !important;
+            }
+            #drama-player-shell:fullscreen .episodes-floating-btn,
+            #drama-player-shell:-webkit-full-screen .episodes-floating-btn,
+            #drama-player-shell.is-fullscreen .episodes-floating-btn {
+                display: flex !important;
+            }
+        }
+
+        .player-bottom-panel {
+            position: absolute !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            padding: 10px 12px 8px 12px !important;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 70%, transparent 100%) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 5px !important;
+            z-index: 25 !important;
+        }
+
+        /* VAST Ad Active Mode: completely hide all regular video player controls & overlays */
+        #drama-player-shell.vast-ad-active .player-bottom-panel,
+        #drama-player-shell.vast-ad-active .player-floating-actions,
+        #drama-player-shell.vast-ad-active .player-watermark,
+        #drama-player-shell.vast-ad-active #play-overlay,
+        #drama-player-shell.vast-ad-active #player-loader-overlay,
+        #drama-player-shell.vast-ad-active #swipe-hint-indicator,
+        #drama-player-shell.vast-ad-active #feedback-rewind,
+        #drama-player-shell.vast-ad-active #feedback-forward,
+        #drama-player-shell.vast-ad-active ~ .theater-chevrons,
+        .watch-theater-area:has(#drama-player-shell.vast-ad-active) .theater-chevrons {
+            display: none !important;
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        /* Sized by its four offsets, not by height:100% — Safari can resolve a percentage
+           height against the aspect-ratio player to zero, which hid the whole ad layer. */
+        #vast-ad-stage {
+            position: absolute !important;
+            top: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            z-index: 1000 !important;
+            background: #000000 !important;
+        }
+
+        /* Animated Audio Equalizer Bars */
+        @keyframes eq-bar-1 { 0%, 100% { height: 3px; } 50% { height: 11px; } }
+        @keyframes eq-bar-2 { 0%, 100% { height: 11px; } 50% { height: 4px; } }
+        @keyframes eq-bar-3 { 0%, 100% { height: 6px; } 50% { height: 13px; } }
+        .eq-bar-1 { animation: eq-bar-1 0.7s infinite ease-in-out; }
+        .eq-bar-2 { animation: eq-bar-2 0.5s infinite ease-in-out; }
+        .eq-bar-3 { animation: eq-bar-3 0.8s infinite ease-in-out; }
+
+        /* Fullscreen Overrides */
+        .fs-only, #drama-player-shell .fs-only { display: none !important; }
+        
+        #drama-player-shell:fullscreen,
+        #drama-player-shell:-webkit-full-screen,
+        #drama-player-shell.is-fullscreen {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-height: 100vh !important;
+            max-width: 100vw !important;
+            border-radius: 0 !important;
+            border: none !important;
+            aspect-ratio: auto !important;
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 99999 !important;
+            background: #000000 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        #drama-player-shell:fullscreen #drama-player-stage,
+        #drama-player-shell:-webkit-full-screen #drama-player-stage,
+        #drama-player-shell.is-fullscreen #drama-player-stage {
+            width: 100% !important;
+            height: 100% !important;
+            position: absolute !important;
+            inset: 0 !important;
+            background: #000000 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+
+        #drama-player-shell:fullscreen .drama-media,
+        #drama-player-shell:-webkit-full-screen .drama-media,
+        #drama-player-shell.is-fullscreen .drama-media {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: cover !important;
+        }
+
+        @media (min-width: 768px) and (orientation: landscape) {
+            #drama-player-shell:fullscreen .drama-media,
+            #drama-player-shell:-webkit-full-screen .drama-media,
+            #drama-player-shell.is-fullscreen .drama-media {
+                width: min(calc(100vh * 9 / 16), 100vw) !important;
+                height: 100vh !important;
+                object-fit: contain !important;
+                margin: 0 auto !important;
+            }
+        }
+
+        #episodes-drawer-fs {
+            display: none !important;
+        }
+        #drama-player-shell:fullscreen #episodes-drawer-fs,
+        #drama-player-shell:-webkit-full-screen #episodes-drawer-fs,
+        #drama-player-shell.is-fullscreen #episodes-drawer-fs {
+            display: block !important;
+            position: fixed !important;
+            top: 0 !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            width: min(90vw, 420px) !important;
+            max-width: 100vw !important;
+            height: 100vh !important;
+            background: rgba(10, 10, 14, 0.96) !important;
+            backdrop-filter: blur(20px) !important;
+            -webkit-backdrop-filter: blur(20px) !important;
+            border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+            transform: translateX(-105%) !important;
+            transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            z-index: 100 !important;
+            box-shadow: 10px 0 30px rgba(0, 0, 0, 0.8) !important;
+        }
+
+        [dir="rtl"] #drama-player-shell:fullscreen #episodes-drawer-fs,
+        [dir="rtl"] #drama-player-shell:-webkit-full-screen #episodes-drawer-fs,
+        [dir="rtl"] #drama-player-shell.is-fullscreen #episodes-drawer-fs {
+            left: auto !important;
+            right: 0 !important;
+            border-right: none !important;
+            border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+            transform: translateX(105%) !important;
+            box-shadow: -10px 0 30px rgba(0, 0, 0, 0.8) !important;
+        }
+
+        #drama-player-shell:fullscreen #episodes-drawer-fs.is-open,
+        #drama-player-shell:-webkit-full-screen #episodes-drawer-fs.is-open,
+        #drama-player-shell.is-fullscreen #episodes-drawer-fs.is-open {
+            transform: translateX(0) !important;
+        }
+
+        #drama-player-shell:fullscreen .player-floating-actions,
+        #drama-player-shell:-webkit-full-screen .player-floating-actions,
+        #drama-player-shell.is-fullscreen .player-floating-actions {
+            position: absolute !important;
+            right: 16px !important;
+            bottom: 70px !important;
+            z-index: 40 !important;
+        }
+        [dir="rtl"] #drama-player-shell:fullscreen .player-floating-actions,
+        [dir="rtl"] #drama-player-shell:-webkit-full-screen .player-floating-actions,
+        [dir="rtl"] #drama-player-shell.is-fullscreen .player-floating-actions {
+            right: auto !important;
+            left: 16px !important;
+        }
+
+        #drama-player-shell:fullscreen .player-bottom-panel,
+        #drama-player-shell:-webkit-full-screen .player-bottom-panel,
+        #drama-player-shell.is-fullscreen .player-bottom-panel {
+            position: absolute !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            z-index: 40 !important;
+            padding: 14px 18px 16px 18px !important;
+        }
+
+        /* ------------------------------------------------------------- */
+        /* OFFICIAL DRAMEREEL PAYWALL STYLING                            */
+        /* ------------------------------------------------------------- */
+        .dr-paywall-overlay {
+            position: absolute !important;
+            inset: 0 !important;
+            z-index: 30 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 1rem !important;
+            background-color: #050507 !important;
+            overflow: hidden !important;
+            user-select: none !important;
+        }
+        .dr-paywall-backdrop {
+            position: absolute !important;
+            inset: 0 !important;
+            pointer-events: none !important;
+            user-select: none !important;
+            z-index: 0 !important;
+            overflow: hidden !important;
+        }
+        .dr-paywall-backdrop-img {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            transform: scale(1.25) !important;
+            filter: blur(28px) brightness(0.35) !important;
+            opacity: 0.35 !important;
+        }
+        .dr-paywall-backdrop-gradient {
+            position: absolute !important;
+            inset: 0 !important;
+            background: radial-gradient(circle at center, rgba(14,14,20,0.65) 0%, rgba(5,5,7,0.96) 100%) !important;
+        }
+        .dr-paywall-card {
+            position: relative !important;
+            z-index: 10 !important;
+            width: 100% !important;
+            max-width: 330px !important;
+            padding: 1.5rem 1.25rem !important;
+            border-radius: 1.25rem !important;
+            background: rgba(14, 14, 18, 0.85) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            backdrop-filter: blur(24px) !important;
+            -webkit-backdrop-filter: blur(24px) !important;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            text-align: center !important;
+            gap: 0.875rem !important;
+        }
+        .dr-paywall-lock {
+            width: 3.25rem !important;
+            height: 3.25rem !important;
+            border-radius: 1rem !important;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            color: #e11d48 !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 20px rgba(225, 29, 72, 0.25) !important;
+        }
+        .dr-paywall-badge {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.375rem !important;
+            padding: 0.2rem 0.65rem !important;
+            border-radius: 9999px !important;
+            background: rgba(225, 29, 72, 0.12) !important;
+            border: 1px solid rgba(225, 29, 72, 0.25) !important;
+            color: #fb7185 !important;
+            font-size: 0.6875rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.05em !important;
+        }
+        .dr-paywall-title {
+            font-size: 1.35rem !important;
+            font-weight: 800 !important;
+            color: #ffffff !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.2 !important;
+            margin: 0 !important;
+            text-align: center !important;
+        }
+        .dr-paywall-sub {
+            font-size: 0.8125rem !important;
+            color: #d4d4d8 !important;
+            margin: 0.25rem auto 0 auto !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            max-width: 260px !important;
+            display: block !important;
+            width: 100% !important;
+            letter-spacing: 0.01em !important;
+        }
+        .dr-paywall-strip {
+            width: 100% !important;
+            padding: 0.625rem 0.875rem !important;
+            border-radius: 0.75rem !important;
+            background: rgba(255, 255, 255, 0.03) !important;
+            border: 1px solid rgba(255, 255, 255, 0.06) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            font-size: 0.75rem !important;
+        }
+        .dr-btn-primary-red {
+            width: 100% !important;
+            padding: 0.75rem 1rem !important;
+            border-radius: 0.75rem !important;
+            background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%) !important;
+            color: #ffffff !important;
+            font-size: 0.8125rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.03em !important;
+            text-transform: uppercase !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 0.5rem !important;
+            border: none !important;
+            cursor: pointer !important;
+            box-shadow: 0 8px 24px rgba(225, 29, 72, 0.35) !important;
+            transition: all 0.2s ease !important;
+            text-decoration: none !important;
+        }
+        .dr-btn-primary-red:hover {
+            filter: brightness(1.1) !important;
+            box-shadow: 0 10px 28px rgba(225, 29, 72, 0.45) !important;
+            transform: translateY(-1px) !important;
+        }
+        .dr-btn-primary-red:active {
+            transform: translateY(0) scale(0.98) !important;
+        }
+        .dr-btn-vip-gold {
+            width: 100% !important;
+            padding: 0.75rem 1rem !important;
+            border-radius: 0.75rem !important;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+            color: #000000 !important;
+            font-size: 0.8125rem !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.03em !important;
+            text-transform: uppercase !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 0.5rem !important;
+            border: none !important;
+            cursor: pointer !important;
+            box-shadow: 0 8px 20px rgba(217, 119, 6, 0.3) !important;
+            transition: all 0.2s ease !important;
+            text-decoration: none !important;
+        }
+        .dr-btn-vip-gold:hover {
+            filter: brightness(1.08) !important;
+        }
+        .dr-btn-secondary-glass {
+            width: 100% !important;
+            padding: 0.625rem 0.875rem !important;
+            border-radius: 0.75rem !important;
+            background: rgba(255, 255, 255, 0.04) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            color: #d4d4d8 !important;
+            font-size: 0.75rem !important;
+            font-weight: 600 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            cursor: pointer !important;
+            transition: all 0.2s ease !important;
+            text-decoration: none !important;
+        }
+        .dr-btn-secondary-glass:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.15) !important;
+        }
+        .dr-btn-secondary-glass:disabled {
+            opacity: 0.45 !important;
+            cursor: not-allowed !important;
+        }
+    

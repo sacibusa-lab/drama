@@ -1,0 +1,92 @@
+[
+  {
+    "id": 7,
+    "platform": "android",
+    "title": "Task 1",
+    "type": "ad",
+    "target_url": null,
+    "reward_coins": 20,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 8,
+    "platform": "android",
+    "title": "Task 2",
+    "type": "ad",
+    "target_url": null,
+    "reward_coins": 30,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 9,
+    "platform": "android",
+    "title": "Task 3",
+    "type": "link",
+    "target_url": "https://web.telegram.org/",
+    "reward_coins": 40,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 10,
+    "platform": "android",
+    "title": "Task",
+    "type": "ad",
+    "target_url": null,
+    "reward_coins": 50,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 11,
+    "platform": "android",
+    "title": "Task 6",
+    "type": "ad",
+    "target_url": null,
+    "reward_coins": 100,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 12,
+    "platform": "android",
+    "title": "instagram",
+    "type": "link",
+    "target_url": "https://www.instagram.com/?hl=ar",
+    "reward_coins": 20,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 13,
+    "platform": "android",
+    "title": "telegram",
+    "type": "link",
+    "target_url": "https://web.telegram.org/",
+    "reward_coins": 20,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 14,
+    "platform": "android",
+    "title": "Facebook",
+    "type": "link",
+    "target_url": "https://web.facebook.com/",
+    "reward_coins": 35,
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 15,
+    "platform": "android",
+    "title": "tiktok",
+    "type": "link",
+    "target_url": "https://www.tiktok.com/en/",
+    "reward_coins": 20,
+    "is_active": true,
+    "sort_order": 0
+  }
+]

@@ -1,0 +1,474 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\CoinPackage;
+use App\Models\MembershipPackage;
+use App\Models\RewardTask;
+use App\Models\Transaction;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class PaymentController extends Controller
+{
+    public const CURRENCIES = ['USD' => 'USD ($) - US Dollar','EUR' => 'EUR (€) - Euro','GBP' => 'GBP (£) - British Pound','TRY' => 'TRY (₺) - Turkish Lira','CAD' => 'CAD (C$) - Canadian Dollar','AUD' => 'AUD (A$) - Australian Dollar','CHF' => 'CHF (Fr) - Swiss Franc','JPY' => 'JPY (¥) - Japanese Yen','CNY' => 'CNY (¥) - Chinese Yuan','INR' => 'INR (₹) - Indian Rupee','BRL' => 'BRL (R$) - Brazilian Real','MYR' => 'MYR (RM) - Malaysian Ringgit','IDR' => 'IDR (Rp) - Indonesian Rupiah','RUB' => 'RUB (₽) - Russian Ruble','KRW' => 'KRW (₩) - South Korean Won','SAR' => 'SAR (﷼) - Saudi Riyal','EGP' => 'EGP (E£) - Egyptian Pound','AED' => 'AED (AED) - UAE Dirham','KWD' => 'KWD (KWD) - Kuwaiti Dinar','QAR' => 'QAR (QAR) - Qatari Riyal','BHD' => 'BHD (BHD) - Bahraini Dinar','OMR' => 'OMR (OMR) - Omani Rial','JOD' => 'JOD (JOD) - Jordanian Dinar','IQD' => 'IQD (IQD) - Iraqi Dinar','MAD' => 'MAD (MAD) - Moroccan Dirham','DZD' => 'DZD (DZD) - Algerian Dinar','TND' => 'TND (TND) - Tunisian Dinar','LYD' => 'LYD (LYD) - Libyan Dinar','LBP' => 'LBP (LBP) - Lebanese Pound','YER' => 'YER (YER) - Yemeni Rial','SDG' => 'SDG (SDG) - Sudanese Pound','MRU' => 'MRU (MRU) - Mauritanian Ouguiya'];
+
+    // ==================== Monetization settings ====================
+
+    public function settings()
+    {
+        return view('admin.payments.settings', ['currencies' => self::CURRENCIES]);
+    }
+
+    public function updateSettings(Request $request)
+    {
+        $data = $request->validate([
+            'store_currency' => ['required', 'string', 'in:' . implode(',', array_keys(self::CURRENCIES))],
+            'episode_unlock_cost' => ['nullable', 'integer', 'min:0'],
+            'episode_unlock_method' => ['nullable', 'in:coins,coins_ads,coins_only'],
+            'daily_ad_unlock_limit' => ['nullable', 'integer', 'min:0'],
+            'web_ad_provider' => ['nullable', 'in:adsense,custom,off'],
+            'web_ad_type' => ['nullable', 'in:rewarded_video,full_page'],
+        ]);
+        setting_put('store_currency', $data['store_currency']);
+        setting_put('currency', $data['store_currency']);
+        setting_put('coin_system_enabled', $request->boolean('coin_system_enabled') ? '1' : '0');
+        setting_put('episode_unlock_cost', (string) ($data['episode_unlock_cost'] ?? 20));
+        setting_put('episode_unlock_method', $data['episode_unlock_method'] ?? 'coins_ads');
+        setting_put('episode_unlock_allow_vip', $request->boolean('episode_unlock_allow_vip') ? '1' : '0');
+        setting_put('daily_ad_unlock_limit', (string) ($data['daily_ad_unlock_limit'] ?? 3));
+        setting_put('ad_ssv_required', $request->boolean('ad_ssv_required') ? '1' : '0');
+        setting_put('web_ad_provider', $data['web_ad_provider'] ?? 'adsense');
+        setting_put('web_ad_type', $data['web_ad_type'] ?? 'rewarded_video');
+        log_activity('update', 'Updated monetization settings.', $request->user());
+        return back()->with('success', 'Monetization settings saved.');
+    }
+
+    // ==================== Ad placements ====================
+
+    public function adPlacements()
+    {
+        $config = json_decode((string) setting('ad_placements', ''), true);
+        if (!is_array($config)) $config = $this->defaultAdPlacements();
+        return view('admin.payments.ad-placements', compact('config'));
+    }
+
+    public function updateAdPlacements(Request $request)
+    {
+        $existing = json_decode((string) setting('ad_placements', ''), true);
+        if (!is_array($existing)) $existing = $this->defaultAdPlacements();
+        $global = $request->input('global', []);
+        $placementsInput = $request->input('placements', []);
+        $open = ['home_banner','my_list_banner','search_banner','unlock_episode','rewards_task'];
+        $full = ['watch_preroll','watch_between_episodes','watch_exit','reels_swipe'];
+        $config = [
+            'global' => [
+                'cooldown_seconds' => (int) ($global['cooldown_seconds'] ?? ($existing['global']['cooldown_seconds'] ?? 60)),
+                'max_per_day' => (int) ($global['max_per_day'] ?? ($existing['global']['max_per_day'] ?? 20)),
+                'new_user_grace_minutes' => (int) ($global['new_user_grace_minutes'] ?? ($existing['global']['new_user_grace_minutes'] ?? 0)),
+            ],
+            'placements' => [],
+        ];
+        foreach (array_merge($open, $full) as $key) {
+            $in = $placementsInput[$key] ?? [];
+            $prev = $existing['placements'][$key] ?? [];
+            $item = ['enabled' => !empty($in['enabled'])];
+            if ($key !== 'unlock_episode' && $key !== 'rewards_task') {
+                $item['hide_for_vip'] = !empty($in['hide_for_vip']);
+            }
+            if (in_array($key, $full, true)) {
+                $item['format'] = $in['format'] ?? ($prev['format'] ?? ($key === 'watch_preroll' ? 'vast' : 'interstitial'));
+                $item['network'] = $in['network'] ?? ($prev['network'] ?? 'automatic');
+                $item['every'] = (int) ($in['every'] ?? ($prev['every'] ?? 1));
+                $item['start_after'] = (int) ($in['start_after'] ?? ($prev['start_after'] ?? 0));
+            } else {
+                $item['network'] = $in['network'] ?? ($prev['network'] ?? 'automatic');
+            }
+            $config['placements'][$key] = $item;
+        }
+        setting_put('ad_placements', json_encode($config));
+        log_activity('update', 'Updated ad placements.', $request->user());
+        return back()->with('success', 'Ad placements saved.');
+    }
+
+    private function defaultAdPlacements(): array
+    {
+        return [
+            'global' => ['cooldown_seconds' => 60, 'max_per_day' => 20, 'new_user_grace_minutes' => 0],
+            'placements' => [
+                'home_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
+                'my_list_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
+                'search_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
+                'watch_preroll' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'vast', 'network' => 'automatic', 'every' => 1, 'start_after' => 0],
+                'watch_between_episodes' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 3, 'start_after' => 2],
+                'watch_exit' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 2, 'start_after' => 0],
+                'reels_swipe' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 6, 'start_after' => 0],
+                'unlock_episode' => ['enabled' => true, 'network' => 'automatic'],
+                'rewards_task' => ['enabled' => true, 'network' => 'automatic'],
+            ],
+        ];
+    }
+
+    // ==================== Rewards ====================
+
+    public function rewards(Request $request)
+    {
+        $platform = $request->query('platform', 'web');
+        if (!in_array($platform, ['web', 'android', 'ios'], true)) $platform = 'web';
+        $config = $this->rewardsConfig();
+        $tasks = RewardTask::where('platform', $platform)->orderBy('sort_order')->orderBy('id')->get();
+        return view('admin.payments.rewards', compact('platform', 'config', 'tasks'));
+    }
+
+    private function rewardsConfig(): array
+    {
+        $saved = json_decode((string) setting('rewards_platforms', ''), true);
+        $days = [];
+        for ($i = 1; $i <= 7; $i++) $days[$i] = (int) setting('reward_day_' . $i, $i * 10);
+        $defaults = [
+            'web' => ['enabled' => (bool) setting('rewards_enabled', '1'), 'days' => $days],
+            'android' => ['enabled' => true, 'days' => $days],
+            'ios' => ['enabled' => true, 'days' => $days],
+        ];
+        if (is_array($saved)) {
+            foreach ($defaults as $p => $cfg) {
+                if (isset($saved[$p]) && is_array($saved[$p])) {
+                    $defaults[$p]['enabled'] = (bool) ($saved[$p]['enabled'] ?? $cfg['enabled']);
+                    if (isset($saved[$p]['days']) && is_array($saved[$p]['days'])) {
+                        for ($i = 1; $i <= 7; $i++) $defaults[$p]['days'][$i] = (int) ($saved[$p]['days'][$i] ?? $defaults[$p]['days'][$i]);
+                    }
+                }
+            }
+        }
+        return $defaults;
+    }
+
+    public function updateRewards(Request $request)
+    {
+        $data = $request->validate([
+            'platform' => ['required', 'in:web,android,ios'],
+            'day_1' => ['required', 'integer', 'min:0'], 'day_2' => ['required', 'integer', 'min:0'],
+            'day_3' => ['required', 'integer', 'min:0'], 'day_4' => ['required', 'integer', 'min:0'],
+            'day_5' => ['required', 'integer', 'min:0'], 'day_6' => ['required', 'integer', 'min:0'],
+            'day_7' => ['required', 'integer', 'min:0'],
+        ]);
+        $config = $this->rewardsConfig();
+        $platform = $data['platform'];
+        $days = [];
+        for ($i = 1; $i <= 7; $i++) $days[$i] = (int) $data['day_' . $i];
+        $config[$platform] = ['enabled' => $request->boolean('enabled'), 'days' => $days];
+        setting_put('rewards_platforms', json_encode($config));
+        if ($platform === 'web') {
+            setting_put('rewards_enabled', $request->boolean('enabled') ? '1' : '0');
+            for ($i = 1; $i <= 7; $i++) setting_put('reward_day_' . $i, (string) $days[$i]);
+        }
+        log_activity('update', 'Updated ' . $platform . ' reward settings.', $request->user());
+        return back()->with('success', 'Reward schedule updated.');
+    }
+
+    public function storeTask(Request $request)
+    {
+        $data = $this->validateTask($request);
+        $data['is_active'] = $request->boolean('is_active');
+        $task = RewardTask::create($data);
+        log_activity('create', 'Created reward task ' . $task->title . '.', $request->user());
+        return back()->with('success', 'Reward task created.');
+    }
+
+    public function updateTask(Request $request, RewardTask $task)
+    {
+        $data = $this->validateTask($request);
+        $data['is_active'] = $request->boolean('is_active');
+        $task->update($data);
+        log_activity('update', 'Updated reward task ' . $task->title . '.', $request->user());
+        return back()->with('success', 'Reward task updated.');
+    }
+
+    public function destroyTask(Request $request, RewardTask $task)
+    {
+        $title = $task->title;
+        $task->delete();
+        log_activity('delete', 'Deleted reward task ' . $title . '.', $request->user());
+        return back()->with('success', 'Reward task deleted.');
+    }
+
+    private function validateTask(Request $request): array
+    {
+        return $request->validate([
+            'platform' => ['required', 'in:web,android,ios'],
+            'title' => ['required', 'string', 'max:200'],
+            'type' => ['required', 'in:ad,link'],
+            'reward_coins' => ['required', 'integer', 'min:0'],
+            'target_url' => ['nullable', 'url', 'max:2000'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]) + ['sort_order' => (int) $request->input('sort_order', 0)];
+    }
+
+    // ==================== Referrals ====================
+
+    public function referrals()
+    {
+        $referrals = \App\Models\Referral::with(['inviter', 'invitee'])->orderByDesc('created_at')->get();
+        $stats = [
+            'total' => $referrals->count(),
+            'last30' => $referrals->where('created_at', '>=', now()->subDays(30))->count(),
+            'coins30' => (int) $referrals->where('created_at', '>=', now()->subDays(30))->sum(fn ($r) => $r->inviter_coins + $r->invitee_coins),
+            'active_inviters' => $referrals->where('created_at', '>=', now()->subDays(30))->pluck('inviter_id')->unique()->count(),
+        ];
+        $topInviters = $referrals->groupBy('inviter_id')->map(fn ($group) => ['user' => $group->first()->inviter, 'count' => $group->count()])->sortByDesc('count')->take(5)->values();
+        $latest = $referrals->take(10);
+        return view('admin.payments.referrals', compact('stats', 'topInviters', 'latest'));
+    }
+
+    public function updateReferrals(Request $request)
+    {
+        $data = $request->validate([
+            'inviter_coins' => ['required', 'integer', 'min:0'],
+            'invitee_coins' => ['required', 'integer', 'min:0'],
+            'redeem_days' => ['required', 'integer', 'min:0'],
+            'daily_cap' => ['required', 'integer', 'min:0'],
+        ]);
+        setting_put('invite_enabled', $request->boolean('enabled') ? '1' : '0');
+        setting_put('invite_inviter_coins', (string) $data['inviter_coins']);
+        setting_put('invite_invitee_coins', (string) $data['invitee_coins']);
+        setting_put('invite_redeem_days', (string) $data['redeem_days']);
+        setting_put('invite_daily_cap', (string) $data['daily_cap']);
+        log_activity('update', 'Updated invite friends settings.', $request->user());
+        return back()->with('success', 'Referral settings saved.');
+    }
+
+    // ==================== Gateways ====================
+
+    public function gateways()
+    {
+        $gateways = $this->gatewaysConfig();
+        return view('admin.payments.gateways', compact('gateways'));
+    }
+
+    private function gatewaysConfig(): array
+    {
+        $saved = json_decode((string) setting('payment_gateways', ''), true);
+        $defaults = [
+            'stripe' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'paypal' => ['enabled' => true, 'platforms' => ['web', 'android'], 'paypal_mode' => 'live'],
+            'flutterwave' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'razorpay' => ['enabled' => true, 'platforms' => ['web', 'android']],
+            'google_play' => ['enabled' => false, 'platforms' => ['android']],
+            'app_store' => ['enabled' => true, 'platforms' => ['ios']],
+            'deep_link' => ['deep_link_scheme' => 'dramereel'],
+        ];
+        if (is_array($saved)) {
+            foreach ($saved as $k => $v) {
+                if (isset($defaults[$k]) && is_array($v)) $defaults[$k] = array_merge($defaults[$k], $v);
+                else $defaults[$k] = $v;
+            }
+        }
+        return $defaults;
+    }
+
+    public function updateGatewayEnv(Request $request)
+    {
+        $provider = $request->input('provider');
+        $allowed = ['stripe', 'paypal', 'flutterwave', 'razorpay', 'google_play', 'app_store', 'deep_link'];
+        if (!in_array($provider, $allowed, true)) return back()->with('error', 'Unknown payment provider.');
+        $config = $this->gatewaysConfig();
+        if ($provider === 'deep_link') {
+            $scheme = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $request->input('deep_link_scheme', 'dramereel')) ?: 'dramareel';
+            $config['deep_link'] = ['deep_link_scheme' => $scheme];
+            setting_put('payment_gateways', json_encode($config));
+            log_activity('update', 'Updated app deep link scheme.', $request->user());
+            return back()->with('success', 'Deep link scheme saved.');
+        }
+        $fields = array_diff(array_keys($request->except(['_token', '_method', 'provider', 'enabled', 'platforms'])), []);
+        $entry = $config[$provider] ?? ['enabled' => false, 'platforms' => []];
+        $entry['enabled'] = $request->boolean('enabled');
+        $platforms = array_values(array_intersect((array) $request->input('platforms', []), ['web', 'android', 'ios']));
+        $entry['platforms'] = $platforms;
+        foreach ($fields as $field) {
+            if (!preg_match('/^[a-z0-9_]+$/i', $field)) continue;
+            $entry[$field] = $request->input($field);
+        }
+        $config[$provider] = $entry;
+        setting_put('payment_gateways', json_encode($config));
+        log_activity('update', 'Updated ' . $provider . ' payment gateway settings.', $request->user());
+        return back()->with('success', ucfirst(str_replace('_', ' ', $provider)) . ' gateway settings saved.');
+    }
+
+    // ==================== Coin packages ====================
+
+    public function coinPackages()
+    {
+        $packages = CoinPackage::orderBy('sort_order')->orderBy('id')->get();
+        return view('admin.payments.coin-packages', ['packages' => $packages, 'currencies' => self::CURRENCIES]);
+    }
+
+    public function storeCoinPackage(Request $request)
+    {
+        $data = $this->validateCoinPackage($request);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['sort_order'] = (int) $request->input('sort_order', CoinPackage::max('sort_order') + 1);
+        CoinPackage::create($data);
+        log_activity('create', 'Created coin package ' . $data['name'] . '.', $request->user());
+        return back()->with('success', 'Coin package created.');
+    }
+
+    public function updateCoinPackage(Request $request, CoinPackage $package)
+    {
+        $data = $this->validateCoinPackage($request, $package->id);
+        $data['is_active'] = $request->boolean('is_active');
+        $package->update($data);
+        log_activity('update', 'Updated coin package ' . $package->name . '.', $request->user());
+        return back()->with('success', 'Coin package updated.');
+    }
+
+    public function destroyCoinPackage(Request $request, CoinPackage $package)
+    {
+        $name = $package->name;
+        $package->delete();
+        log_activity('delete', 'Deleted coin package ' . $name . '.', $request->user());
+        return back()->with('success', 'Coin package deleted.');
+    }
+
+    private function validateCoinPackage(Request $request, ?int $ignoreId = null): array
+    {
+        return $request->validate([
+            'code' => ['required', 'string', 'max:60', 'unique:coin_packages,code' . ($ignoreId ? ',' . $ignoreId : '')],
+            'name' => ['required', 'string', 'max:120'],
+            'coins' => ['required', 'integer', 'min:1'],
+            'price_amount' => ['required', 'numeric', 'min:0'],
+            'price_currency' => ['required', 'string', 'max:3'],
+            'bonus_coins' => ['nullable', 'integer', 'min:0'],
+            'bonus_starts_at' => ['nullable', 'date'],
+            'bonus_ends_at' => ['nullable', 'date'],
+        ]);
+    }
+
+    // ==================== Membership packages ====================
+
+    public function membershipPackages()
+    {
+        $packages = MembershipPackage::orderBy('sort_order')->orderBy('id')->get();
+        return view('admin.payments.membership-packages', ['packages' => $packages, 'currencies' => self::CURRENCIES]);
+    }
+
+    public function storeMembershipPackage(Request $request)
+    {
+        $data = $this->validateMembershipPackage($request);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['sort_order'] = (int) $request->input('sort_order', MembershipPackage::max('sort_order') + 1);
+        MembershipPackage::create($data);
+        log_activity('create', 'Created membership package ' . $data['name'] . '.', $request->user());
+        return back()->with('success', 'Membership package created.');
+    }
+
+    public function updateMembershipPackage(Request $request, MembershipPackage $package)
+    {
+        $data = $this->validateMembershipPackage($request, $package->id);
+        $data['is_active'] = $request->boolean('is_active');
+        $package->update($data);
+        log_activity('update', 'Updated membership package ' . $package->name . '.', $request->user());
+        return back()->with('success', 'Membership package updated.');
+    }
+
+    public function destroyMembershipPackage(Request $request, MembershipPackage $package)
+    {
+        $name = $package->name;
+        $package->delete();
+        log_activity('delete', 'Deleted membership package ' . $name . '.', $request->user());
+        return back()->with('success', 'Membership package deleted.');
+    }
+
+    private function validateMembershipPackage(Request $request, ?int $ignoreId = null): array
+    {
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:60', 'unique:membership_packages,code' . ($ignoreId ? ',' . $ignoreId : '')],
+            'name' => ['required', 'string', 'max:120'],
+            'duration_days' => ['required', 'integer', 'min:1'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'price_amount' => ['required', 'numeric', 'min:0'],
+            'promo_price_amount' => ['nullable', 'numeric', 'min:0'],
+            'price_currency' => ['required', 'string', 'max:3'],
+            'promo_starts_at' => ['nullable', 'date'],
+            'promo_ends_at' => ['nullable', 'date'],
+        ]);
+        $data['days'] = (int) $data['duration_days'];
+        unset($data['duration_days']);
+        $data['amount'] = $data['price_amount'];
+        unset($data['price_amount']);
+        $data['promo_amount'] = $data['promo_price_amount'] ?? null;
+        unset($data['promo_price_amount']);
+        $data['currency'] = $data['price_currency'];
+        unset($data['price_currency']);
+        return $data;
+    }
+
+    // ==================== Orders ====================
+
+    public function orders(Request $request)
+    {
+        $query = Transaction::with('user');
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($w) use ($search) {
+                $w->where('id', 'like', "%{$search}%")->orWhere('package_name', 'like', "%{$search}%")
+                  ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('uid', 'like', "%{$search}%"));
+            });
+        }
+        if ($provider = $request->query('provider')) $query->where('gateway', $provider);
+        if ($status = $request->query('status')) $query->where('status', $status);
+        $orders = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $providers = Transaction::whereNotNull('gateway')->distinct()->orderBy('gateway')->pluck('gateway');
+        $coinCodes = CoinPackage::pluck('code', 'id');
+        $membershipCodes = MembershipPackage::pluck('code', 'id');
+        return view('admin.payments.orders', compact('orders', 'providers', 'coinCodes', 'membershipCodes'));
+    }
+
+    public function showOrder(Transaction $transaction)
+    {
+        $transaction->load('user');
+        return view('admin.payments.order', compact('transaction'));
+    }
+
+    public function updateOrder(Request $request, Transaction $transaction)
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:pending,paid,failed,canceled'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $oldStatus = $transaction->status;
+        $transaction->status = $data['status'];
+        if ($request->has('note')) $transaction->admin_note = $data['note'];
+        if ($data['status'] === 'paid' && $oldStatus !== 'paid') {
+            $transaction->paid_at = now();
+            $user = $transaction->user;
+            if ($user) {
+                if ($transaction->type === 'coins') {
+                    $user->coins = (int) $user->coins + (int) $transaction->coins;
+                    $user->save();
+                } elseif ($transaction->type === 'membership') {
+                    $package = $transaction->package_id ? MembershipPackage::find($transaction->package_id) : null;
+                    $days = (int) ($package?->days ?? (is_array($transaction->payload) ? ($transaction->payload['days'] ?? 30) : 30));
+                    $base = ($user->vip_expires_at && $user->vip_expires_at->isFuture()) ? $user->vip_expires_at->copy() : now();
+                    $user->vip_expires_at = $base->addDays($days);
+                    $user->save();
+                }
+            }
+        }
+        $transaction->save();
+        log_activity('update', 'Updated order ' . $transaction->id . ' status to ' . $data['status'] . '.', $request->user());
+        return back()->with('success', 'Order updated successfully.');
+    }
+
+    public function destroyOrder(Request $request, Transaction $transaction)
+    {
+        $id = $transaction->id;
+        $transaction->delete();
+        log_activity('delete', 'Deleted order ' . $id . '.', $request->user());
+        return redirect('/payments/orders')->with('success', 'Order deleted.');
+    }
+
+    public function orderInvoice(Transaction $transaction)
+    {
+        return view('user.invoice', compact('transaction'));
+    }
+}

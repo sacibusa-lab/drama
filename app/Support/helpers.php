@@ -1,0 +1,181 @@
+<?php
+
+use App\Models\Setting;
+use Illuminate\Support\Facades\Schema;
+
+if (!function_exists('setting')) {
+    function setting(string $key, $default = null)
+    {
+        static $cache = null;
+        if ($cache === null) {
+            $cache = [];
+            try {
+                if (Schema::hasTable('settings')) {
+                    $cache = Setting::pluck('value', 'key')->all();
+                }
+            } catch (\Throwable $e) {
+                $cache = [];
+            }
+        }
+        if (array_key_exists($key, $cache)) {
+            $val = $cache[$key];
+            if (is_string($val) && in_array($val, ['__TRUE__', '__FALSE__'], true)) {
+                return $val === '__TRUE__';
+            }
+            return $val;
+        }
+        return $default;
+    }
+}
+
+if (!function_exists('setting_bool')) {
+    function setting_bool(string $key, bool $default = false): bool
+    {
+        $v = setting($key, $default);
+        return in_array($v, [true, 1, '1', 'true', 'on', 'yes'], true);
+    }
+}
+
+if (!function_exists('setting_put')) {
+    function setting_put(string $key, $value, string $group = 'general'): void
+    {
+        if (is_bool($value)) $value = $value ? '1' : '0';
+        if (is_array($value)) $value = json_encode($value, JSON_UNESCAPED_UNICODE);
+        Setting::updateOrCreate(['key' => $key], ['value' => $value, 'group' => $group]);
+    }
+}
+
+if (!function_exists('asset_url')) {
+    function asset_url(?string $path, string $fallback = 'images/default-avatar.jpg'): string
+    {
+        if (!$path) return asset($fallback);
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) return $path;
+        return asset(ltrim($path, '/'));
+    }
+}
+
+if (!function_exists('currency_symbol')) {
+    function currency_symbol(?string $code = null): string
+    {
+        $code = $code ?: (setting('currency', 'USD') ?: 'USD');
+        return match (strtoupper($code)) {
+            'USD' => '$', 'EUR' => '€', 'GBP' => '£', 'TRY' => '₺', 'CAD' => 'C$', 'AUD' => 'A$',
+            'CHF' => 'Fr', 'JPY' => '¥', 'CNY' => '¥', 'INR' => '₹', 'BRL' => 'R$', 'MYR' => 'RM',
+            'IDR' => 'Rp', 'RUB' => '₽', 'KRW' => '₩', 'SAR' => '﷼', 'EGP' => 'E£', 'AED' => 'AED',
+            'KWD' => 'KWD', 'QAR' => 'QAR', 'BHD' => 'BHD', 'OMR' => 'OMR', 'JOD' => 'JOD', 'IQD' => 'IQD',
+            'MAD' => 'MAD', 'DZD' => 'DZD', 'TND' => 'TND', 'LYD' => 'LYD', 'LBP' => 'LBP', 'YER' => 'YER',
+            'SDG' => 'SDG', 'MRU' => 'MRU', default => '$',
+        };
+    }
+}
+
+if (!function_exists('money')) {
+    function money($amount, ?string $code = null): string
+    {
+        $code = strtoupper($code ?: (setting('currency', 'USD') ?: 'USD'));
+        $symbol = currency_symbol($code);
+        return in_array($code, ['USD','EUR','GBP','TRY','CAD','AUD','CHF','JPY','CNY','INR','BRL','MYR','IDR','RUB','KRW','SAR','EGP'], true)
+            ? $symbol . number_format((float)$amount, 2)
+            : $symbol . ' ' . number_format((float)$amount, 2);
+    }
+}
+
+if (!function_exists('num')) {
+    function num($n): string
+    {
+        return number_format((float)$n);
+    }
+}
+
+if (!function_exists('mask_email')) {
+    function mask_email(?string $email): string
+    {
+        if (!$email) return '';
+        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        $parts = explode('.', $domain);
+        $tld = count($parts) > 1 ? array_pop($parts) : '';
+        return mb_substr($name, 0, 1) . '•••@' . '•••' . ($tld ? '.' . $tld : '');
+    }
+}
+
+if (!function_exists('log_activity')) {
+    function log_activity(string $event, string $description, ?\App\Models\User $user = null): void
+    {
+        try {
+            \App\Models\ActivityLog::create([
+                'user_id' => $user?->id,
+                'user_name' => $user?->name ?? 'System / Guest',
+                'event' => $event,
+                'description' => $description,
+                'ip_address' => request()->ip(),
+                'user_agent' => substr((string) request()->userAgent(), 0, 250),
+            ]);
+        } catch (\Throwable $e) {}
+    }
+}
+
+if (!function_exists('compact_num')) {
+    function compact_num($n): string
+    {
+        $n = (float)$n;
+        if ($n >= 1000000) return rtrim(rtrim(number_format($n / 1000000, 1, '.', ''), '0'), '.') . 'M';
+        if ($n >= 1000) return rtrim(rtrim(number_format($n / 1000, 1, '.', ''), '0'), '.') . 'K';
+        return (string)(int)$n;
+    }
+}
+
+if (!function_exists('mask_phone')) {
+    function mask_phone(?string $phone): string
+    {
+        if (!$phone) return 'No phone';
+        $digits = preg_replace('/\D/', '', $phone);
+        if (strlen($digits) <= 5) return str_repeat('•', max(0, strlen($phone) - 2)) . substr($phone, -2);
+        return preg_replace('/(?<=\d{2})\d+(?=\d{3})/', str_repeat('•', 5), $phone);
+    }
+}
+
+if (!function_exists('user_status_label')) {
+    function user_status_label($user): string
+    {
+        if ($user->is_banned || $user->status === 'banned') return 'Banned';
+        return ucfirst($user->status ?: 'active');
+    }
+}
+
+if (!function_exists('media_storage_path')) {
+    function media_storage_path(?string $path = ''): string
+    {
+        $base = public_path('storage/media');
+        if ($path === null || $path === '') return $base;
+        $relative = preg_replace('#^media/?#', '', ltrim($path, '/'));
+        return $base . ($relative !== '' ? '/' . $relative : '');
+    }
+}
+
+if (!function_exists('mark_transaction_paid')) {
+    function mark_transaction_paid(\App\Models\Transaction $transaction, array $attributes = []): void
+    {
+        if ($transaction->status === 'paid') return;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($transaction, $attributes) {
+            $transaction->status = 'paid';
+            $transaction->paid_at = $transaction->paid_at ?: now();
+            foreach ($attributes as $key => $value) {
+                if ($value !== null && $value !== '') $transaction->{$key} = $value;
+            }
+            $transaction->save();
+            $user = $transaction->user;
+            if ($user) {
+                if ($transaction->type === 'coins') {
+                    $user->increment('coins', max(0, (int) $transaction->coins));
+                } else {
+                    $package = $transaction->package_id ? \App\Models\MembershipPackage::find($transaction->package_id) : null;
+                    $days = (int) ($package?->days ?? (is_array($transaction->payload) ? ($transaction->payload['days'] ?? 30) : 30));
+                    $base = ($user->vip_expires_at && $user->vip_expires_at->isFuture()) ? $user->vip_expires_at->copy() : now();
+                    $user->vip_expires_at = $base->addDays($days);
+                    $user->save();
+                }
+                log_activity('payment', 'Payment completed for order ' . $transaction->id . '.', $user);
+            }
+        });
+    }
+}

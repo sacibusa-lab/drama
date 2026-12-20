@@ -1,0 +1,4 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+class MembershipPackage extends Model { protected $fillable=['code','name','days','description','amount','promo_amount','promo_starts_at','promo_ends_at','currency','is_active','sort_order']; protected $casts=['is_active'=>'boolean','promo_starts_at'=>'datetime','promo_ends_at'=>'datetime']; public function effectivePrice(){ return ($this->promo_amount!==null && $this->promo_amount>0 && (!$this->promo_starts_at || $this->promo_starts_at->isPast()) && (!$this->promo_ends_at || $this->promo_ends_at->isFuture())) ? $this->promo_amount : $this->amount; } }

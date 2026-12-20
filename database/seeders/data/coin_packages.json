@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "code": "coins_100",
+    "name": "Pack 100 coins",
+    "coins": 100,
+    "price_amount": 3,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 2,
+    "code": "coins_200",
+    "name": "Pack 200 coins",
+    "coins": 200,
+    "price_amount": 5,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 1
+  },
+  {
+    "id": 3,
+    "code": "coins_350",
+    "name": "Pack 300 coins",
+    "coins": 350,
+    "price_amount": 6,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 2
+  },
+  {
+    "id": 4,
+    "code": "coins_1000",
+    "name": "Pack 1000 coins",
+    "coins": 1000,
+    "price_amount": 8,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 3
+  },
+  {
+    "id": 5,
+    "code": "coins_10000",
+    "name": "Pack 10000 coins",
+    "coins": 10000,
+    "price_amount": 35,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 4
+  },
+  {
+    "id": 6,
+    "code": "coins_50000",
+    "name": "Pack 50000 coins",
+    "coins": 50000,
+    "price_amount": 350,
+    "price_currency": "USD",
+    "is_active": true,
+    "sort_order": 5
+  }
+]

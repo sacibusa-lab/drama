@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "code": "vip_7_days",
+    "name": "Vip 7 day",
+    "days": 7,
+    "description": null,
+    "amount": 5,
+    "promo_amount": 4,
+    "promo_starts_at": "2026-08-04 06:17:00",
+    "promo_ends_at": "2026-10-16 06:18:00",
+    "currency": "USD",
+    "is_active": true,
+    "sort_order": 0
+  },
+  {
+    "id": 2,
+    "code": "vip_30_days",
+    "name": "Vip 30 day",
+    "days": 30,
+    "description": null,
+    "amount": 20,
+    "promo_amount": 2,
+    "promo_starts_at": "2026-08-05 10:04:00",
+    "promo_ends_at": "2026-10-28 10:04:00",
+    "currency": "USD",
+    "is_active": true,
+    "sort_order": 1
+  },
+  {
+    "id": 4,
+    "code": "vip_90_days",
+    "name": "Vip 90 day",
+    "days": 90,
+    "description": null,
+    "amount": 50,
+    "promo_amount": 25,
+    "promo_starts_at": "2026-08-03 10:05:00",
+    "promo_ends_at": "2026-10-18 10:06:00",
+    "currency": "USD",
+    "is_active": true,
+    "sort_order": 2
+  }
+]

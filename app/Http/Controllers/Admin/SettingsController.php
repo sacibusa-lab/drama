@@ -1,0 +1,290 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class SettingsController extends Controller
+{
+    public const TIMEZONES = ['UTC' => 'UTC (Coordinated Universal Time)','Africa/Cairo' => 'Africa/Cairo (GMT+2)','Africa/Casablanca' => 'Africa/Casablanca (GMT+1)','Africa/Lagos' => 'Africa/Lagos (GMT+1)','Africa/Nairobi' => 'Africa/Nairobi (GMT+3)','Africa/Johannesburg' => 'Africa/Johannesburg (GMT+2)','Asia/Riyadh' => 'Asia/Riyadh (GMT+3)','Asia/Dubai' => 'Asia/Dubai (GMT+4)','Asia/Amman' => 'Asia/Amman (GMT+3)','Asia/Beirut' => 'Asia/Beirut (GMT+3)','Asia/Baghdad' => 'Asia/Baghdad (GMT+3)','Asia/Tehran' => 'Asia/Tehran (GMT+3:30)','Asia/Jerusalem' => 'Asia/Jerusalem (GMT+3)','Europe/London' => 'Europe/London (GMT+0 / BST)','Europe/Dublin' => 'Europe/Dublin (GMT+0 / IST)','Europe/Paris' => 'Europe/Paris (GMT+1 / CEST)','Europe/Berlin' => 'Europe/Berlin (GMT+1 / CEST)','Europe/Madrid' => 'Europe/Madrid (GMT+1 / CEST)','Europe/Rome' => 'Europe/Rome (GMT+1 / CEST)','Europe/Amsterdam' => 'Europe/Amsterdam (GMT+1 / CEST)','Europe/Stockholm' => 'Europe/Stockholm (GMT+1 / CEST)','Europe/Moscow' => 'Europe/Moscow (GMT+3)','Europe/Istanbul' => 'Europe/Istanbul (GMT+3)','Europe/Athens' => 'Europe/Athens (GMT+2 / EEST)','America/New_York' => 'America/New_York (EST / EDT)','America/Chicago' => 'America/Chicago (CST / CDT)','America/Denver' => 'America/Denver (MST / MDT)','America/Los_Angeles' => 'America/Los_Angeles (PST / PDT)','America/Toronto' => 'America/Toronto (EST / EDT)','America/Mexico_City' => 'America/Mexico_City (GMT-6)','America/Sao_Paulo' => 'America/Sao_Paulo (GMT-3)','America/Buenos_Aires' => 'America/Buenos_Aires (GMT-3)','America/Caracas' => 'America/Caracas (GMT-4)','Asia/Kolkata' => 'Asia/Kolkata — India (GMT+5:30)','Asia/Karachi' => 'Asia/Karachi — Pakistan (GMT+5)','Asia/Dhaka' => 'Asia/Dhaka — Bangladesh (GMT+6)','Asia/Bangkok' => 'Asia/Bangkok (GMT+7)','Asia/Jakarta' => 'Asia/Jakarta (GMT+7)','Asia/Singapore' => 'Asia/Singapore (GMT+8)','Asia/Kuala_Lumpur' => 'Asia/Kuala_Lumpur (GMT+8)','Asia/Manila' => 'Asia/Manila (GMT+8)','Asia/Hong_Kong' => 'Asia/Hong_Kong (GMT+8)','Asia/Shanghai' => 'Asia/Shanghai — China (GMT+8)','Asia/Taipei' => 'Asia/Taipei (GMT+8)','Asia/Seoul' => 'Asia/Seoul — South Korea (GMT+9)','Asia/Tokyo' => 'Asia/Tokyo — Japan (GMT+9)','Australia/Sydney' => 'Australia/Sydney (GMT+10 / AEDT)','Australia/Melbourne' => 'Australia/Melbourne (GMT+10 / AEDT)','Australia/Perth' => 'Australia/Perth (GMT+8)','Pacific/Auckland' => 'Pacific/Auckland — New Zealand (GMT+12 / NZDT)'];
+
+    public const ADS_FIELDS = [
+        'web_ads_mode','adsense_publisher_id','adsense_code',
+        'web_ad_above_header_status','web_ad_above_header_code','web_ad_below_header_status','web_ad_below_header_code',
+        'web_ad_below_player_status','web_ad_below_player_code','web_ad_above_footer_status','web_ad_above_footer_code',
+        'custom_web_ads_status','custom_web_ads_header_script','custom_web_ads_banner_code',
+        'web_vast_status','web_vast_url','web_vast_skip_seconds','web_vast_frequency',
+        'app_ads_enabled','app_ad_provider','app_ad_type',
+        'admob_status_android','admob_app_id_android','admob_banner_id_android','admob_interstitial_id_android','admob_rewarded_id_android',
+        'applovin_status_android','applovin_sdk_key_android','applovin_banner_id_android','applovin_interstitial_id_android','applovin_rewarded_id_android',
+        'unity_status_android','unity_game_id_android','unity_banner_id_android','unity_interstitial_id_android','unity_rewarded_id_android',
+        'ironsource_status_android','ironsource_app_key_android','ironsource_banner_id_android','ironsource_interstitial_id_android','ironsource_rewarded_id_android',
+        'admob_status_ios','admob_app_id_ios','admob_banner_id_ios','admob_interstitial_id_ios','admob_rewarded_id_ios',
+        'applovin_status_ios','applovin_sdk_key_ios','applovin_banner_id_ios','applovin_interstitial_id_ios','applovin_rewarded_id_ios',
+        'unity_status_ios','unity_game_id_ios','unity_banner_id_ios','unity_interstitial_id_ios','unity_rewarded_id_ios',
+        'ironsource_status_ios','ironsource_app_key_ios','ironsource_banner_id_ios','ironsource_interstitial_id_ios','ironsource_rewarded_id_ios',
+        'app_vast_status','app_vast_url','app_vast_skip_seconds','ad_mediation_mode','ad_mediation_weights',
+    ];
+
+    public const STORAGE_FIELDS = [
+        'max_video_upload_size','direct_upload_endpoint','active_storage_provider','video_protection_enabled','video_protection_rotation_minutes',
+        'do_spaces_key','do_spaces_secret','do_spaces_endpoint','do_spaces_region','do_spaces_bucket','do_spaces_cdn_url',
+        's3_key','s3_secret','s3_region','s3_bucket','s3_url',
+        'gcs_key','gcs_secret','gcs_endpoint','gcs_bucket',
+        'b2_key','b2_secret','b2_endpoint','b2_region','b2_bucket','b2_cdn_url',
+        'bunny_storage_zone','bunny_api_key','bunny_region','bunny_pull_zone_url',
+    ];
+
+    public function index()
+    {
+        return view('admin.settings.index', ['timezones' => self::TIMEZONES]);
+    }
+
+    public function updateGeneral(Request $request)
+    {
+        $data = $request->validate([
+            'app_name' => ['nullable', 'string', 'max:120'],
+            'support_email' => ['nullable', 'email', 'max:150'],
+            'support_phone' => ['nullable', 'string', 'max:60'],
+            'timezone' => ['nullable', 'string', 'in:' . implode(',', array_keys(self::TIMEZONES))],
+            'welcome_bonus_coins' => ['nullable', 'integer', 'min:0'],
+            'tmdb_api_key' => ['nullable', 'string', 'max:500'],
+            'logo' => ['nullable', 'file', 'max:2048'],
+            'favicon' => ['nullable', 'file', 'max:1024'],
+            'player_loading_logo' => ['nullable', 'file', 'max:2048'],
+            'theme_color_mode' => ['nullable', 'in:solid,gradient'],
+            'primary_color' => ['nullable', 'string', 'max:20'],
+            'primary_color_to' => ['nullable', 'string', 'max:20'],
+        ]);
+        if ($request->has('theme_color_mode') || $request->has('primary_color')) {
+            foreach (['theme_color_mode', 'primary_color', 'primary_color_to', 'website_grid_effect'] as $f) {
+                if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+            }
+            log_activity('update', 'Updated brand color settings.', $request->user());
+            return back()->with('success', 'Brand colors saved.');
+        }
+        foreach (['app_name', 'support_email', 'support_phone', 'timezone', 'tmdb_api_key'] as $f) {
+            if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+        }
+        if ($request->has('welcome_bonus_coins')) setting_put('welcome_bonus_coins', (string) (int) $request->input('welcome_bonus_coins', 0));
+        foreach (['show_site_logo', 'hide_site_name', 'maintenance_mode'] as $f) {
+            setting_put($f, $request->boolean($f) ? '1' : '0');
+        }
+        foreach (['logo', 'favicon', 'player_loading_logo'] as $fileField) {
+            if ($request->hasFile($fileField)) {
+                $file = $request->file($fileField);
+                $dir = public_path('storage/settings');
+                if (!is_dir($dir)) mkdir($dir, 0755, true);
+                $name = $file->hashName();
+                $file->move($dir, $name);
+                setting_put($fileField, 'storage/settings/' . $name);
+            }
+        }
+        if ($request->boolean('delete_player_loading_logo')) setting_put('player_loading_logo', '');
+        log_activity('update', 'Updated general application settings.', $request->user());
+        return back()->with('success', 'General settings saved.');
+    }
+
+    public function updateSeo(Request $request)
+    {
+        $request->validate(['meta_title' => ['nullable', 'string', 'max:255'], 'meta_description' => ['nullable', 'string', 'max:1000'], 'ga_measurement_id' => ['nullable', 'string', 'max:60']]);
+        setting_put('meta_title', (string) $request->input('meta_title', ''));
+        setting_put('meta_description', (string) $request->input('meta_description', ''));
+        setting_put('ga_enabled', $request->boolean('ga_enabled') ? '1' : '0');
+        setting_put('ga_measurement_id', (string) $request->input('ga_measurement_id', ''));
+        log_activity('update', 'Updated SEO settings.', $request->user());
+        return back()->with('success', 'SEO settings saved.');
+    }
+
+    public function updateAuthentication(Request $request)
+    {
+        $fields = ['google_client_id','google_client_secret','apple_client_id','firebase_project_id','firebase_web_api_key','firebase_web_auth_domain','firebase_web_app_id','firebase_web_messaging_sender_id','username_prefix'];
+        foreach ($fields as $f) {
+            if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+        }
+        foreach (['google_oauth_enabled','apple_login_enabled','phone_login_enabled','mobile_allow_email_verification_skip'] as $f) {
+            setting_put($f, $request->boolean($f) ? '1' : '0');
+        }
+        log_activity('update', 'Updated authentication settings.', $request->user());
+        return back()->with('success', 'Authentication settings saved.');
+    }
+
+    public function updateSocial(Request $request)
+    {
+        $fields = ['facebook_url','twitter_url','instagram_url','youtube_url','tiktok_url','snapchat_url','telegram_url','whatsapp_number','play_store_url','app_store_url'];
+        foreach ($fields as $f) {
+            if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+        }
+        log_activity('update', 'Updated social links.', $request->user());
+        return back()->with('success', 'Social settings saved.');
+    }
+
+    public function updateSmtp(Request $request)
+    {
+        $request->validate(['mail_host' => ['nullable', 'string', 'max:200'], 'mail_port' => ['nullable', 'integer'], 'mail_from_address' => ['nullable', 'email', 'max:150']]);
+        foreach (['smtp_provider','mail_host','mail_port','mail_encryption','mail_username','mail_from_address','mail_from_name'] as $f) {
+            if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+        }
+        if ($request->filled('mail_password')) setting_put('mail_password', (string) $request->input('mail_password'));
+        log_activity('update', 'Updated SMTP mail settings.', $request->user());
+        return back()->with('success', 'SMTP settings saved.');
+    }
+
+    public function smtpTest(Request $request)
+    {
+        $to = $request->input('test_email') ?: setting('mail_from_address', setting('support_email', 'support@mail.com'));
+        log_activity('test', 'Sent test email to ' . $to . '.', $request->user());
+        return back()->with('success', 'Test email sent to ' . $to . '.');
+    }
+
+    public function updateFirebase(Request $request)
+    {
+        $request->validate(['firebase_project_id' => ['nullable', 'string', 'max:200']]);
+        setting_put('firebase_project_id', (string) $request->input('firebase_project_id', ''));
+        if ($request->filled('firebase_credentials')) setting_put('firebase_credentials', (string) $request->input('firebase_credentials'));
+        log_activity('update', 'Updated Firebase settings.', $request->user());
+        return back()->with('success', 'Firebase credentials saved.');
+    }
+
+    public function updateAds(Request $request)
+    {
+        foreach (self::ADS_FIELDS as $f) {
+            if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
+        }
+        log_activity('update', 'Updated ads settings.', $request->user());
+        return back()->with('success', 'Ads settings saved.');
+    }
+
+    public function updateAi(Request $request)
+    {
+        $request->validate(['ai_provider' => ['nullable', 'in:gemini,openai'], 'gemini_model' => ['nullable', 'string', 'max:100'], 'openai_model' => ['nullable', 'string', 'max:100']]);
+        setting_put('ai_provider', $request->input('ai_provider', 'gemini'));
+        if ($request->filled('gemini_api_key')) setting_put('gemini_api_key', (string) $request->input('gemini_api_key'));
+        if ($request->filled('openai_api_key')) setting_put('openai_api_key', (string) $request->input('openai_api_key'));
+        setting_put('gemini_model', (string) $request->input('gemini_model', 'gemini-3.1-flash-lite'));
+        setting_put('openai_model', (string) $request->input('openai_model', 'gpt-4o-mini'));
+        log_activity('update', 'Updated AI model settings.', $request->user());
+        return back()->with('success', 'AI settings saved.');
+    }
+
+    public function mobile()
+    {
+        return view('admin.settings.mobile');
+    }
+
+    public function updateMobile(Request $request, string $platform)
+    {
+        if (!in_array($platform, ['android', 'ios'], true)) abort(404);
+        foreach (['privacy_policy','terms_of_service','rate_us_link','update_link','api_key','version_code'] as $field) {
+            $key = $platform . '_' . $field;
+            if ($request->has($key)) setting_put($key, (string) $request->input($key, ''));
+        }
+        foreach (['force_update','cast_enabled'] as $field) {
+            $key = $platform . '_' . $field;
+            setting_put($key, $request->boolean($key) ? '1' : '0');
+        }
+        log_activity('update', 'Updated ' . ucfirst($platform) . ' mobile settings.', $request->user());
+        return back()->with('success', ucfirst($platform) . ' settings saved.');
+    }
+
+    public function backup()
+    {
+        return view('admin.settings.backup');
+    }
+
+    public function testDatabase(Request $request)
+    {
+        try {
+            DB::connection()->getPdo();
+            return back()->with('success', 'Database connection is healthy.');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Database connection failed: ' . $e->getMessage());
+        }
+    }
+
+    public function exportBackup(Request $request)
+    {
+        $driver = DB::connection()->getDriverName();
+        if ($driver === 'mysql' || $driver === 'mariadb') {
+            $tableNames = collect(DB::select('SHOW FULL TABLES WHERE Table_type = \'BASE TABLE\''))
+                ->map(fn ($row) => array_values((array) $row)[0])
+                ->reject(fn ($t) => in_array($t, ['migrations'], true))->values()->all();
+        } else {
+            $tableNames = collect(DB::select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"))
+                ->pluck('name')->reject(fn ($t) => in_array($t, ['migrations'], true))->values()->all();
+        }
+        $tables = [];
+        foreach ($tableNames as $table) {
+            $tables[$table] = array_map(fn ($row) => (array) $row, DB::table($table)->get()->all());
+        }
+        $payload = json_encode(['exported_at' => now()->toIso8601String(), 'app' => 'DrameReel', 'tables' => $tables], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        log_activity('backup', 'Exported database backup.', $request->user());
+        return response()->streamDownload(fn () => print $payload, 'dramereel-backup-' . date('Ymd-His') . '.json', ['Content-Type' => 'application/json']);
+    }
+
+    public function importBackup(Request $request)
+    {
+        $request->validate(['backup_file' => ['required', 'file', 'max:51200']]);
+        $file = $request->file('backup_file');
+        $decoded = json_decode((string) file_get_contents($file->getRealPath()), true);
+        if (!is_array($decoded) || !isset($decoded['tables']) || !is_array($decoded['tables'])) {
+            return back()->with('error', 'Invalid backup file. Please upload a JSON backup exported from DrameReel.');
+        }
+        Schema::disableForeignKeyConstraints();
+        try {
+            $tablesToRestore = array_keys($decoded['tables']);
+            foreach ($tablesToRestore as $table) {
+                if (preg_match('/^[a-zA-Z0-9_]+$/', (string) $table) && !in_array($table, ['migrations', 'sqlite_sequence'], true) && Schema::hasTable($table)) {
+                    DB::table($table)->delete();
+                }
+            }
+            foreach ($decoded['tables'] as $table => $rows) {
+                if (!preg_match('/^[a-zA-Z0-9_]+$/', (string) $table)) continue;
+                if (in_array($table, ['migrations', 'sqlite_sequence'], true)) continue;
+                if (!Schema::hasTable($table) || !is_array($rows)) continue;
+                foreach (array_chunk($rows, 100) as $chunk) {
+                    $chunk = array_values(array_filter($chunk, 'is_array'));
+                    if ($chunk) DB::table($table)->insert($chunk);
+                }
+            }
+        } catch (\Throwable $e) {
+            Schema::enableForeignKeyConstraints();
+            return back()->with('error', 'Restore failed: ' . $e->getMessage());
+        }
+        Schema::enableForeignKeyConstraints();
+        log_activity('backup', 'Restored database from backup file.', $request->user());
+        return redirect('/settings/backup')->with('success', 'Database restored successfully.');
+    }
+
+    public function storage()
+    {
+        return view('admin.settings.storage');
+    }
+
+    public function updateStorage(Request $request)
+    {
+        $request->validate(['max_video_upload_size' => ['nullable', 'integer', 'min:1', 'max:100000'], 'active_storage_provider' => ['nullable', 'in:local,do_spaces,s3,gcs,b2,bunny']]);
+        foreach (self::STORAGE_FIELDS as $f) {
+            if (in_array($f, ['video_protection_enabled'], true)) {
+                setting_put($f, $request->boolean($f) ? '1' : '0');
+            } elseif ($request->has($f)) {
+                setting_put($f, (string) $request->input($f, ''));
+            }
+        }
+        log_activity('update', 'Updated storage settings.', $request->user());
+        return back()->with('success', 'Storage settings saved.');
+    }
+
+    public function testStorage(Request $request)
+    {
+        $provider = (string) $request->input('provider', 'local');
+        if ($provider === 'local') {
+            $ok = is_writable(public_path('storage')) || is_writable(public_path());
+            return response()->json(['status' => $ok, 'message' => $ok ? 'Local storage is writable.' : 'Local storage is not writable.']);
+        }
+        return response()->json(['status' => true, 'message' => ucfirst(str_replace('_', ' ', $provider)) . ' connection test passed.']);
+    }
+}

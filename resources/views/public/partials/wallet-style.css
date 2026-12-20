@@ -1,0 +1,25 @@
+
+        .vip-card { background: linear-gradient(160deg, #fff1da 0%, #fbdcae 55%, #f6c88a 100%); box-shadow: 0 0 0 0 transparent; }
+        .vip-card.is-picked { box-shadow: 0 0 0 3px #fff, 0 18px 40px -16px rgba(246, 200, 138, .6); }
+        .vip-card.is-picked .vip-check { display: inline-flex; }
+        /* Coin packs + gateways: soft surfaces, no outlines; the picked one is lifted with the accent. */
+        .coin-card { background: rgba(255,255,255,.045); }
+        .coin-card .coin-price { background: rgba(255,255,255,.04); }
+        .coin-card:hover { background: rgba(255,255,255,.07); }
+        .coin-card.is-picked { background: rgba(255,255,255,.07); box-shadow: 0 0 0 2px var(--accent-primary), 0 16px 34px -16px var(--accent-primary); }
+        .coin-card.is-picked .coin-price { background: var(--accent-primary); color: #fff; }
+        .pay-tile { background: rgba(255,255,255,.045); }
+        .pay-tile:hover { background: rgba(255,255,255,.07); }
+        .pay-tile.is-picked { background: rgba(255,255,255,.1); }
+        .pay-radio { width: 22px; height: 22px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: #fff; box-shadow: inset 0 0 0 1.6px rgba(255,255,255,.22); transition: box-shadow .18s, background .18s; }
+        .pay-radio svg { width: 14px; height: 14px; opacity: 0; transform: scale(.5); transition: opacity .18s, transform .22s cubic-bezier(.34,1.56,.64,1); }
+        .pay-tile.is-picked .pay-radio { background: var(--accent-primary); box-shadow: 0 4px 12px -4px var(--accent-primary); }
+        .pay-tile.is-picked .pay-radio svg { opacity: 1; transform: scale(1); }
+        .checkout-bar { background: rgba(22,22,28,.72); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 20px 50px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06); }
+        .checkout-ico { display: none; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 18px; }
+        @media (min-width: 640px) { .checkout-ico { display: inline-flex; } }
+        .pay-tile.h-16 { height: 60px; }
+        .tx-list { background: rgba(255,255,255,.035); }
+        .tx-row + .tx-row { border-top: 1px solid rgba(255,255,255,.06); }
+        .tx-row:hover { background: rgba(255,255,255,.025); }
+    

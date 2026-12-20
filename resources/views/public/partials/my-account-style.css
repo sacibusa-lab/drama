@@ -1,0 +1,182 @@
+
+        .dr-account-container {
+            width: 100%;
+            max-width: 1560px;
+            margin-left: auto;
+            margin-right: auto;
+            padding-left: clamp(16px, 2.5vw, 40px);
+            padding-right: clamp(16px, 2.5vw, 40px);
+        }
+        .dr-account-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+            align-items: start;
+            width: 100%;
+        }
+        @media (min-width: 1024px) {
+            .dr-account-grid {
+                grid-template-columns: 280px minmax(0, 1fr);
+                gap: 2.5rem;
+            }
+        }
+        @media (min-width: 1280px) {
+            .dr-account-grid {
+                grid-template-columns: 300px minmax(0, 1fr);
+                gap: 3.5rem;
+            }
+        }
+        .dr-sidebar-card {
+            background: #14141a !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 1.25rem !important;
+        }
+        .dr-content-card {
+            background: #14141a !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 1.25rem !important;
+        }
+        .dr-item-card {
+            background: #181822 !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 1rem !important;
+            transition: all 0.2s ease !important;
+        }
+        .dr-item-card:hover {
+            background: #1f1f2d !important;
+            border-color: rgba(255, 255, 255, 0.16) !important;
+            transform: translateY(-2px) !important;
+        }
+        .dr-history-card {
+            background: #16161f !important;
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-radius: 1.25rem !important;
+            transition: all 0.2s ease !important;
+        }
+        .dr-history-card:hover {
+            background: #1c1c26 !important;
+            border-color: rgba(255, 255, 255, 0.16) !important;
+        }
+        .dr-avatar-wrapper {
+            position: relative;
+            width: 50px !important;
+            height: 50px !important;
+            min-width: 50px !important;
+            min-height: 50px !important;
+            max-width: 50px !important;
+            max-height: 50px !important;
+            flex-shrink: 0 !important;
+        }
+        .dr-avatar-img {
+            width: 50px !important;
+            height: 50px !important;
+            min-width: 50px !important;
+            min-height: 50px !important;
+            max-width: 50px !important;
+            max-height: 50px !important;
+            border-radius: 9999px !important;
+            object-fit: cover !important;
+            display: block !important;
+        }
+        .dr-avatar-vip-badge {
+            position: absolute;
+            bottom: -3px;
+            right: -3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px 6px;
+            border-radius: 9999px;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #ffffff;
+            font-size: 8px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 0.04em;
+            border: 2px solid #14141a;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+            z-index: 10;
+        }
+        [dir="rtl"] .dr-avatar-vip-badge {
+            right: auto;
+            left: -3px;
+        }
+        .dr-input {
+            background: #181824 !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            color: #ffffff !important;
+            border-radius: 0.75rem !important;
+            transition: all 0.2s ease !important;
+        }
+        .dr-input:focus {
+            background: #1f1f2e !important;
+            border-color: #f43f5e !important;
+            outline: none !important;
+            box-shadow: 0 0 0 1px #f43f5e !important;
+        }
+        .dr-tx-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.5fr 1fr;
+            gap: 1.25rem;
+            align-items: center;
+            width: 100%;
+        }
+        .dr-ep-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1.2fr 1.2fr;
+            gap: 1.25rem;
+            align-items: center;
+            width: 100%;
+        }
+        .dr-border-soft {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .dr-badge-ad {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px 14px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            line-height: 1;
+            color: #38bdf8;
+            background: rgba(14, 165, 233, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+        }
+        .dr-badge-vip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px 14px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            line-height: 1;
+            color: #c084fc;
+            background: rgba(168, 85, 247, 0.16);
+            border: 1px solid rgba(192, 132, 252, 0.5);
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.2);
+        }
+        .dr-badge-coins {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px 14px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            line-height: 1;
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.5);
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+        }
+    
