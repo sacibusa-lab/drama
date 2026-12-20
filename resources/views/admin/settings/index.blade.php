@@ -9,7 +9,6 @@
         ['Crimson Gold', '#dc2626', '#f59e0b'], ['Dark Velvet', '#7c3aed', '#db2777'], ['Sunfire', '#f59e0b', '#ef4444'],
     ];
     $colorOptions = ['#e11d48' => 'Reel Crimson (default)', '#f43f5e' => 'Rose', '#6366f1' => 'Indigo', '#8b5cf6' => 'Violet', '#3b82f6' => 'Blue', '#0ea5e9' => 'Sky Blue', '#06b6d4' => 'Cyan', '#10b981' => 'Emerald', '#f59e0b' => 'Amber', '#f97316' => 'Orange', '#dc2626' => 'Crimson', '#ec4899' => 'Pink', '#a855f7' => 'Purple'];
-    $ai = setting('ai_provider', 'gemini');
     $statusSelect = function ($name, $label = null) {
         $val = (string) setting($name, '0');
         $enabled = in_array($val, ['1', 'enabled', 'active', 'on'], true);
@@ -110,28 +109,7 @@
     </div>
 
     {{-- AI --}}
-    <div x-show="activeTab === 'ai'" x-cloak>
-        <form method="POST" action="{{ url('/settings/ai') }}" class="bg-white dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 space-y-5">@csrf @method('PUT')
-            <div><h2 class="text-sm font-bold">AI &amp; Models</h2><p class="text-xs text-slate-500 mt-1">Configure AI models (Google Gemini &amp; OpenAI ChatGPT) used for automatic short drama synopsis and metadata generation.</p></div>
-            <div><div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Active AI Provider</div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label class="flex items-start gap-3 rounded-xl border p-3 cursor-pointer {{ $ai === 'gemini' ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-zinc-800' }}"><input type="radio" name="ai_provider" value="gemini" {{ $ai === 'gemini' ? 'checked' : '' }} class="mt-1"><span><span class="block text-sm font-semibold">Google Gemini</span><span class="block text-xs text-slate-500">Ultra-fast generation with Gemini 3.1 Flash-Lite, 2.5 Flash &amp; 2.0 Flash models.</span></span></label>
-                    <label class="flex items-start gap-3 rounded-xl border p-3 cursor-pointer {{ $ai === 'openai' ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20' : 'border-slate-200 dark:border-zinc-800' }}"><input type="radio" name="ai_provider" value="openai" {{ $ai === 'openai' ? 'checked' : '' }} class="mt-1"><span><span class="block text-sm font-semibold">OpenAI (ChatGPT)</span><span class="block text-xs text-slate-500">GPT-4o and GPT-4o mini models.</span></span></label>
-                </div>
-            </div>
-            <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
-                <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">Google Gemini Settings</h3><a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-[11px] text-indigo-600 font-semibold">Get Gemini API Key</a></div>
-                <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Gemini API Key</label><input type="password" name="gemini_api_key" placeholder="{{ setting('gemini_api_key') ? 'Configured' : 'Paste Gemini API key' }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><p class="text-[11px] text-slate-400 mt-1">Available for free from Google AI Studio.</p></div>
-                <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Gemini Model</label><select name="gemini_model" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['gemini-3.1-flash-lite' => 'gemini-3.1-flash-lite', 'gemini-2.5-flash' => 'gemini-2.5-flash', 'gemini-2.0-flash' => 'gemini-2.0-flash'] as $mv => $ml)<option value="{{ $mv }}" @selected(setting('gemini_model', 'gemini-3.1-flash-lite') === $mv)>{{ $ml }}</option>@endforeach</select></div>
-            </div>
-            <div class="rounded-xl border border-slate-200 dark:border-zinc-800 p-4 space-y-3">
-                <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">OpenAI (ChatGPT) Settings</h3><a href="https://platform.openai.com/api-keys" target="_blank" class="text-[11px] text-indigo-600 font-semibold">Get OpenAI API Key</a></div>
-                <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">OpenAI API Key</label><input type="password" name="openai_api_key" placeholder="{{ setting('openai_api_key') ? 'Configured' : 'Paste OpenAI API key' }}" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><p class="text-[11px] text-slate-400 mt-1">Found in your OpenAI developer platform dashboard.</p></div>
-                <div><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">OpenAI Model</label><select name="openai_model" class="w-full px-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm">@foreach(['gpt-4o' => 'gpt-4o (Flagship Model)', 'gpt-4o-mini' => 'gpt-4o-mini', 'gpt-4.1' => 'gpt-4.1', 'gpt-4.1-mini' => 'gpt-4.1-mini'] as $mv => $ml)<option value="{{ $mv }}" @selected(setting('openai_model', 'gpt-4o-mini') === $mv)>{{ $ml }}</option>@endforeach</select></div>
-            </div>
-            <div class="flex justify-end"><button type="submit" class="rounded-md bg-zinc-900 dark:bg-zinc-50 text-zinc-50 dark:text-zinc-900 text-sm font-medium h-9 px-5">Save AI Settings</button></div>
-        </form>
-    </div>
+    @include('admin.settings.partials.ai-tab')
 
     {{-- AUTHENTICATION --}}
     <div x-show="activeTab === 'authentication'" x-cloak>
