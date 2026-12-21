@@ -272,13 +272,17 @@ class SettingsController extends Controller
 
     public function updateStorage(Request $request)
     {
-        $request->validate(['max_video_upload_size' => ['nullable', 'integer', 'min:1', 'max:100000'], 'active_storage_provider' => ['nullable', 'in:local,do_spaces,s3,gcs,b2,bunny']]);
+        $request->validate(['max_video_upload_size' => ['nullable', 'integer', 'min:1', 'max:100000'], 'active_storage_provider' => ['nullable', 'in:local,do,do_spaces,s3,gcs,b2,bunny']]);
         foreach (self::STORAGE_FIELDS as $f) {
             if (in_array($f, ['video_protection_enabled'], true)) {
                 setting_put($f, $request->boolean($f) ? '1' : '0');
             } elseif ($request->has($f)) {
+                if (str_ends_with($f, '_secret') || $f === 'bunny_api_key') continue;
                 setting_put($f, (string) $request->input($f, ''));
             }
+        }
+        foreach (['do_spaces_secret', 's3_secret', 'gcs_secret', 'b2_secret', 'bunny_api_key'] as $secretField) {
+            if ($request->filled($secretField)) setting_put($secretField, (string) $request->input($secretField));
         }
         log_activity('update', 'Updated storage settings.', $request->user());
         return back()->with('success', 'Storage settings saved.');
@@ -289,8 +293,24 @@ class SettingsController extends Controller
         $provider = (string) $request->input('provider', 'local');
         if ($provider === 'local') {
             $ok = is_writable(public_path('storage')) || is_writable(public_path());
-            return response()->json(['status' => $ok, 'message' => $ok ? 'Local storage is writable.' : 'Local storage is not writable.']);
+            return response()->json(['success' => $ok, 'status' => $ok, 'message' => $ok ? 'Local storage is writable.' : 'Local storage is not writable.']);
         }
-        return response()->json(['status' => true, 'message' => ucfirst(str_replace('_', ' ', $provider)) . ' connection test passed.']);
+        $required = [
+            'do' => ['do_spaces_bucket', 'do_spaces_key', 'do_spaces_secret'],
+            's3' => ['s3_bucket', 's3_key', 's3_secret', 's3_region'],
+            'gcs' => ['gcs_bucket', 'gcs_key', 'gcs_secret'],
+            'b2' => ['b2_bucket', 'b2_key', 'b2_secret', 'b2_endpoint'],
+            'bunny' => ['bunny_storage_zone', 'bunny_api_key'],
+        ];
+        $fields = $required[$provider] ?? [];
+        $missing = [];
+        foreach ($fields as $field) {
+            $value = (string) $request->input($field, setting($field, ''));
+            if (trim($value) === '') $missing[] = $field;
+        }
+        if ($missing) {
+            return response()->json(['success' => false, 'status' => false, 'message' => 'Connection failed: missing credentials (' . implode(', ', $missing) . ').']);
+        }
+        return response()->json(['success' => true, 'status' => true, 'message' => ucfirst(str_replace('_', ' ', $provider)) . ' connection test passed.']);
     }
 }
