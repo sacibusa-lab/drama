@@ -167,11 +167,23 @@
                                 <div class="pg-fields grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Secret Key</label>
-                            <input type="{{ $gwSecret('stripe_secret_key') ? '••••••••' : 'text' }}" name="stripe_secret_key" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('stripe_secret_key') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="stripe_secret_key" value="{{ $gwVal('stripe_secret_key') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('stripe_secret_key') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Webhook Secret</label>
-                            <input type="{{ $gwSecret('stripe_webhook_secret') ? '••••••••' : 'text' }}" name="stripe_webhook_secret" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('stripe_webhook_secret') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="stripe_webhook_secret" value="{{ $gwVal('stripe_webhook_secret') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('stripe_webhook_secret') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         
                                 </div>
@@ -307,15 +319,33 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Webhook ID</label>
-                            <input type="{{ $gwSecret('paypal_webhook_id') ? '••••••••' : 'text' }}" name="paypal_webhook_id" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('paypal_webhook_id') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="paypal_webhook_id" value="{{ $gwVal('paypal_webhook_id') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('paypal_webhook_id') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Client ID</label>
-                            <input type="{{ $gwSecret('paypal_client_id') ? '••••••••' : 'text' }}" name="paypal_client_id" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('paypal_client_id') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="paypal_client_id" value="{{ $gwVal('paypal_client_id') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('paypal_client_id') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Client Secret</label>
-                            <input type="{{ $gwSecret('paypal_client_secret') ? '••••••••' : 'text' }}" name="paypal_client_secret" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('paypal_client_secret') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="paypal_client_secret" value="{{ $gwVal('paypal_client_secret') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('paypal_client_secret') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         
                                 </div>
@@ -457,11 +487,23 @@
                                 <div class="pg-fields grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Secret Key</label>
-                            <input type="{{ $gwSecret('flutterwave_secret_key') ? '••••••••' : 'text' }}" name="flutterwave_secret_key" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('flutterwave_secret_key') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="flutterwave_secret_key" value="{{ $gwVal('flutterwave_secret_key') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('flutterwave_secret_key') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Webhook Hash</label>
-                            <input type="{{ $gwSecret('flutterwave_webhook_hash') ? '••••••••' : 'text' }}" name="flutterwave_webhook_hash" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('flutterwave_webhook_hash') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="flutterwave_webhook_hash" value="{{ $gwVal('flutterwave_webhook_hash') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('flutterwave_webhook_hash') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         
                                 </div>
@@ -593,15 +635,33 @@
                                 <div class="pg-fields grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Key ID</label>
-                            <input type="{{ $gwSecret('razorpay_key_id') ? '••••••••' : 'text' }}" name="razorpay_key_id" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('razorpay_key_id') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="razorpay_key_id" value="{{ $gwVal('razorpay_key_id') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('razorpay_key_id') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Key Secret</label>
-                            <input type="{{ $gwSecret('razorpay_key_secret') ? '••••••••' : 'text' }}" name="razorpay_key_secret" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('razorpay_key_secret') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="razorpay_key_secret" value="{{ $gwVal('razorpay_key_secret') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('razorpay_key_secret') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Webhook Secret</label>
-                            <input type="{{ $gwSecret('razorpay_webhook_secret') ? '••••••••' : 'text' }}" name="razorpay_webhook_secret" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('razorpay_webhook_secret') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="razorpay_webhook_secret" value="{{ $gwVal('razorpay_webhook_secret') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('razorpay_webhook_secret') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         
                                 </div>
@@ -736,11 +796,23 @@
                                 <div class="pg-fields grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Secret Key</label>
-                            <input type="{{ $gwSecret('paystack_secret_key') ? '••••••••' : 'text' }}" name="paystack_secret_key" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('paystack_secret_key') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="paystack_secret_key" value="{{ $gwVal('paystack_secret_key') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('paystack_secret_key') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Public Key</label>
-                            <input type="{{ $gwSecret('paystack_public_key') ? '••••••••' : 'text' }}" name="paystack_public_key" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('paystack_public_key') ? 'Configured' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="paystack_public_key" value="{{ $gwVal('paystack_public_key') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('paystack_public_key') ? 'Configured' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                         </div>
                         
                                 </div>
@@ -1022,7 +1094,13 @@
                                 <div class="pg-fields grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="md:col-span-2">
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">App-Specific Shared Secret</label>
-                            <input type="{{ $gwSecret('app_store_shared_secret') ? '••••••••' : 'text' }}" name="app_store_shared_secret" value="" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50" placeholder="{{ $gwSecret('app_store_shared_secret') ? 'Configured (hidden)' : 'Not configured' }}">
+                            <div x-data="{ show: false }" class="relative">
+                                <input type="password" :type="show ? 'text' : 'password'" name="app_store_shared_secret" value="{{ $gwVal('app_store_shared_secret') }}" class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-sm text-slate-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 pr-10" placeholder="{{ $gwSecret('app_store_shared_secret') ? 'Configured (hidden)' : 'Not configured' }}" autocomplete="off">
+                                <button type="button" @click="show = !show" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value" aria-label="Show or hide value">
+                                    <i data-lucide="eye" x-show="!show"></i>
+                                    <i data-lucide="eye-off" x-show="show" x-cloak></i>
+                                </button>
+                            </div>
                             <div class="mt-1 text-[11px] text-slate-500 dark:text-zinc-500">Required for auto-renewable subscriptions (VIP). Leave empty if you only use consumable coins.</div>
                         </div>
                         <div class="md:col-span-2">

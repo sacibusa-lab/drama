@@ -102,8 +102,11 @@ class GatewaySettingsPageTest extends TestCase
             ->assertSee(url('/api/v1/payments/google-play/verify'))
             ->assertSee(url('/api/v1/payments/app-store/verify'))
             ->assertSee(url('/api/webhooks/store/app-store'))
-            ->assertSee('type="••••••••" name="stripe_secret_key"', false)
-            ->assertSee('type="••••••••" name="paystack_secret_key"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="stripe_secret_key" value="sk_test_x"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="paystack_secret_key" value="sk_test_x"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="app_store_shared_secret" value="shh"', false)
+            ->assertSee('data-lucide="eye"', false)
+            ->assertSee('data-lucide="eye-off"', false)
             ->assertSee('placeholder="Configured (hidden)"', false)
             ->assertSee('name="google_play_package_name" value=""', false)
             ->assertSee('name="app_store_bundle_id" value=""', false)
@@ -190,6 +193,35 @@ class GatewaySettingsPageTest extends TestCase
         $this->assertSame(['web'], $cfg['platforms']);
         $this->assertSame('sk_test_123', $cfg['paystack_secret_key']);
         $this->assertSame('pk_test_456', $cfg['paystack_public_key']);
+    }
+
+    public function test_secret_fields_are_prefilled_masked_inputs_with_reveal_toggle(): void
+    {
+        $this->configure([
+            'stripe' => ['enabled' => true, 'platforms' => ['web'], 'stripe_secret_key' => 'sk_live_stored', 'stripe_webhook_secret' => 'whsec_stored'],
+            'paystack' => ['enabled' => true, 'platforms' => ['web'], 'paystack_secret_key' => 'sk_test_pay', 'paystack_public_key' => 'pk_test_pay'],
+            'paypal' => ['enabled' => false, 'platforms' => ['web']],
+            'flutterwave' => ['enabled' => false, 'platforms' => ['web']],
+            'razorpay' => ['enabled' => false, 'platforms' => ['web']],
+            'google_play' => ['enabled' => false, 'platforms' => ['android']],
+            'app_store' => ['enabled' => false, 'platforms' => ['ios']],
+            'deep_link' => ['deep_link_scheme' => 'dramereel'],
+        ]);
+
+        $response = $this->actingAs($this->makeAdmin())->get('/payments/gateways');
+
+        $response->assertOk()
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="stripe_secret_key" value="sk_live_stored"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="stripe_webhook_secret" value="whsec_stored"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="paystack_secret_key" value="sk_test_pay"', false)
+            ->assertSee('type="password" :type="show ? \'text\' : \'password\'" name="paystack_public_key" value="pk_test_pay"', false)
+            ->assertDontSee('name="paystack_secret_key" value=""', false)
+            ->assertSee('class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200" title="Show / hide value"', false)
+            ->assertSee('x-data="{ show: false }"', false)
+            ->assertSee('@click="show = !show"', false)
+            ->assertSee('<i data-lucide="eye" x-show="!show"></i>', false)
+            ->assertSee('<i data-lucide="eye-off" x-show="show" x-cloak></i>', false)
+            ->assertSee('autocomplete="off"', false);
     }
 
     public function test_deep_link_scheme_and_unknown_provider_handling(): void
