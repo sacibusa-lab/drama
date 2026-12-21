@@ -240,10 +240,34 @@ class PaymentController extends Controller
 
     // ==================== Gateways ====================
 
+    /** Credential fields posted from the gateway forms that are masked on the UI. */
+    public const GATEWAY_SECRET_FIELDS = [
+        'stripe' => ['stripe_secret_key', 'stripe_webhook_secret'],
+        'paypal' => ['paypal_webhook_id', 'paypal_client_id', 'paypal_client_secret'],
+        'flutterwave' => ['flutterwave_secret_key', 'flutterwave_webhook_hash'],
+        'razorpay' => ['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret'],
+        'paystack' => ['paystack_secret_key', 'paystack_public_key'],
+        'google_play' => ['google_play_service_account_json_base64'],
+        'app_store' => ['app_store_shared_secret'],
+    ];
+
+    /** Credential fields that must be present for a gateway to count as Active. */
+    public const GATEWAY_REQUIRED_FIELDS = [
+        'stripe' => ['stripe_secret_key', 'stripe_webhook_secret'],
+        'paypal' => ['paypal_webhook_id', 'paypal_client_id', 'paypal_client_secret'],
+        'flutterwave' => ['flutterwave_secret_key', 'flutterwave_webhook_hash'],
+        'razorpay' => ['razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret'],
+        'paystack' => ['paystack_secret_key', 'paystack_public_key'],
+        'google_play' => ['google_play_package_name', 'google_play_service_account_json_base64'],
+        'app_store' => ['app_store_shared_secret'],
+    ];
+
     public function gateways()
     {
-        $gateways = $this->gatewaysConfig();
-        return view('admin.payments.gateways', compact('gateways'));
+        return view('admin.payments.gateways', [
+            'gateways' => $this->gatewaysConfig(),
+            'required' => self::GATEWAY_REQUIRED_FIELDS,
+        ]);
     }
 
     private function gatewaysConfig(): array
@@ -271,7 +295,11 @@ class PaymentController extends Controller
         $entry['platforms'] = $platforms;
         foreach ($fields as $field) {
             if (!preg_match('/^[a-z0-9_]+$/i', $field)) continue;
-            $entry[$field] = $request->input($field);
+            $value = $request->input($field);
+            if (in_array($field, self::GATEWAY_SECRET_FIELDS[$provider] ?? [], true) && trim((string) $value) === '') {
+                continue;
+            }
+            $entry[$field] = $value;
         }
         $config[$provider] = $entry;
         setting_put('payment_gateways', json_encode($config));
