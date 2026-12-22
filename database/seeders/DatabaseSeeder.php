@@ -167,15 +167,15 @@ class DatabaseSeeder extends Seeder
         $adPlacements = [
             'global' => ['cooldown_seconds' => 60, 'max_per_day' => 20, 'new_user_grace_minutes' => 0],
             'placements' => [
-                'home_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'my_list_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'search_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'watch_preroll' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'vast', 'network' => 'automatic', 'every' => 1, 'start_after' => 0],
-                'watch_between_episodes' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 3, 'start_after' => 2],
-                'watch_exit' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic', 'every' => 2, 'start_after' => 0],
-                'reels_swipe' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic', 'every' => 6, 'start_after' => 0],
-                'unlock_episode' => ['enabled' => true, 'network' => 'automatic'],
-                'rewards_task' => ['enabled' => true, 'network' => 'automatic'],
+                'home_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'auto'],
+                'my_list_banner' => ['enabled' => false, 'hide_for_vip' => true, 'network' => 'auto'],
+                'search_banner' => ['enabled' => false, 'hide_for_vip' => true, 'network' => 'auto'],
+                'watch_preroll' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'vast', 'network' => 'auto', 'every' => 1, 'start_after' => 0],
+                'watch_between_episodes' => ['enabled' => false, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'auto', 'every' => 3, 'start_after' => 2],
+                'watch_exit' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'auto', 'every' => 2, 'start_after' => 0],
+                'reels_swipe' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'auto', 'every' => 6, 'start_after' => 0],
+                'unlock_episode' => ['enabled' => true, 'network' => 'auto'],
+                'rewards_task' => ['enabled' => true, 'network' => 'auto'],
             ],
         ];
         $settings['ad_placements'] = json_encode($adPlacements);

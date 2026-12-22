@@ -51,6 +51,9 @@ class PaymentController extends Controller
     {
         $config = json_decode((string) setting('ad_placements', ''), true);
         if (!is_array($config)) $config = $this->defaultAdPlacements();
+        foreach ($config['placements'] ?? [] as $key => $item) {
+            $config['placements'][$key]['network'] = $this->normalizeAdNetwork($item['network'] ?? null);
+        }
         return view('admin.payments.ad-placements', compact('config'));
     }
 
@@ -77,13 +80,14 @@ class PaymentController extends Controller
             if ($key !== 'unlock_episode' && $key !== 'rewards_task') {
                 $item['hide_for_vip'] = !empty($in['hide_for_vip']);
             }
+            $network = $this->normalizeAdNetwork($in['network'] ?? ($prev['network'] ?? 'auto'));
             if (in_array($key, $full, true)) {
                 $item['format'] = $in['format'] ?? ($prev['format'] ?? ($key === 'watch_preroll' ? 'vast' : 'interstitial'));
-                $item['network'] = $in['network'] ?? ($prev['network'] ?? 'automatic');
+                $item['network'] = $network;
                 $item['every'] = (int) ($in['every'] ?? ($prev['every'] ?? 1));
                 $item['start_after'] = (int) ($in['start_after'] ?? ($prev['start_after'] ?? 0));
             } else {
-                $item['network'] = $in['network'] ?? ($prev['network'] ?? 'automatic');
+                $item['network'] = $network;
             }
             $config['placements'][$key] = $item;
         }
@@ -97,17 +101,26 @@ class PaymentController extends Controller
         return [
             'global' => ['cooldown_seconds' => 60, 'max_per_day' => 20, 'new_user_grace_minutes' => 0],
             'placements' => [
-                'home_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'my_list_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'search_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'automatic'],
-                'watch_preroll' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'vast', 'network' => 'automatic', 'every' => 1, 'start_after' => 0],
-                'watch_between_episodes' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 3, 'start_after' => 2],
-                'watch_exit' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 2, 'start_after' => 0],
-                'reels_swipe' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'automatic', 'every' => 6, 'start_after' => 0],
-                'unlock_episode' => ['enabled' => true, 'network' => 'automatic'],
-                'rewards_task' => ['enabled' => true, 'network' => 'automatic'],
+                'home_banner' => ['enabled' => true, 'hide_for_vip' => true, 'network' => 'auto'],
+                'my_list_banner' => ['enabled' => false, 'hide_for_vip' => true, 'network' => 'auto'],
+                'search_banner' => ['enabled' => false, 'hide_for_vip' => true, 'network' => 'auto'],
+                'watch_preroll' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'vast', 'network' => 'auto', 'every' => 1, 'start_after' => 0],
+                'watch_between_episodes' => ['enabled' => false, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'auto', 'every' => 3, 'start_after' => 2],
+                'watch_exit' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'auto', 'every' => 2, 'start_after' => 0],
+                'reels_swipe' => ['enabled' => true, 'hide_for_vip' => true, 'format' => 'interstitial', 'network' => 'auto', 'every' => 6, 'start_after' => 0],
+                'unlock_episode' => ['enabled' => true, 'network' => 'auto'],
+                'rewards_task' => ['enabled' => true, 'network' => 'auto'],
             ],
         ];
+    }
+
+    private function normalizeAdNetwork(?string $network): string
+    {
+        return match ($network) {
+            'automatic', null, '' => 'auto',
+            'ironsource' => 'levelplay',
+            default => $network,
+        };
     }
 
     // ==================== Rewards ====================
