@@ -40,4 +40,9 @@ return [
         'ssv_verify' => env('ADMOB_SSV_VERIFY', true),
     ],
 
+    'app_api' => [
+        // Comma separated X-App-Key values accepted by the mobile API (one per app build).
+        'keys' => env('APP_API_KEYS', 'ViralStories_android_d24d914ee0526a1114a533ab1bbaa156,ViralStories_ios_60b858162da9ebec38623cd8c37a4e21'),
+    ],
+
 ];

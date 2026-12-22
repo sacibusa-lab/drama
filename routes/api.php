@@ -1,70 +1,129 @@
 <?php
 
-use App\Http\Controllers\Api\ApiController;
-use App\Http\Controllers\Api\V1\AppConfigController;
+use App\Http\Controllers\Api\V1\AccountController;
+use App\Http\Controllers\Api\V1\AdController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BootstrapController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\EpisodeController;
+use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\LibraryController;
-use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\RewardController;
+use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\WalletController;
 use App\Http\Controllers\Api\WebhookController;
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Mobile app API (v1) — mirrors the original DrameReel app contract.
+|--------------------------------------------------------------------------
+| Everything requires X-App-Key + X-App-Platform headers (app.api middleware).
+| AdMob's SSV callback is the only route without the app key.
+*/
+
 Route::prefix('v1')->group(function () {
-    // Public app bootstrap & catalog
-    Route::get('/app/config', [AppConfigController::class, 'show']);
-    Route::get('/home', [CatalogController::class, 'home']);
-    Route::get('/categories', [CatalogController::class, 'categories']);
-    Route::get('/series', [CatalogController::class, 'index']);
-    Route::get('/series/{slug}', [CatalogController::class, 'show']);
-    Route::get('/episodes/{episode}', [EpisodeController::class, 'show']);
-    Route::get('/coin-packages', [WalletController::class, 'coinPackages']);
-    Route::get('/membership-packages', [WalletController::class, 'membershipPackages']);
+    Route::get('/ads/admob/ssv', [AdController::class, 'ssv']);
+    Route::post('/ads/admob/ssv', [AdController::class, 'ssv']);
 
-    // Authentication
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
-    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
-    Route::post('/auth/google', [ApiController::class, 'google']);
-    Route::post('/auth/apple', [ApiController::class, 'apple']);
-    Route::post('/auth/phone', [ApiController::class, 'phone']);
+    Route::middleware('app.api')->group(function () {
+        // Bootstrap
+        Route::get('/app-config', [BootstrapController::class, 'appConfig']);
+        Route::get('/settings', [BootstrapController::class, 'settings']);
+        Route::get('/languages', [BootstrapController::class, 'languages']);
+        Route::get('/translations', [BootstrapController::class, 'translations']);
 
-    // Store / ad platform callbacks
-    Route::get('/ads/admob/ssv', [ApiController::class, 'admobSsv']);
-    Route::post('/ads/admob/ssv', [ApiController::class, 'admobSsv']);
-    Route::post('/payments/app-store/verify', [ApiController::class, 'appStoreVerify']);
-    Route::post('/payments/google-play/verify', [ApiController::class, 'googlePlayVerify']);
+        // Catalog (works anonymously; token optional for per-user flags)
+        Route::get('/home', [CatalogController::class, 'home']);
+        Route::get('/genres', [CatalogController::class, 'genres']);
+        Route::get('/series', [CatalogController::class, 'seriesIndex']);
+        Route::get('/series/{slug}', [CatalogController::class, 'seriesShow']);
+        Route::get('/search', [CatalogController::class, 'search']);
+        Route::get('/search/trending', [CatalogController::class, 'searchTrending']);
+        Route::get('/recommendations', [CatalogController::class, 'recommendations']);
+        Route::get('/watch/{slug}', [CatalogController::class, 'watch']);
+        Route::get('/coin-packages', [WalletController::class, 'coinPackages']);
+        Route::get('/membership-packages', [WalletController::class, 'membershipPackages']);
+        Route::get('/payments/providers', [WalletController::class, 'providers']);
 
-    // Authenticated app user
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/auth/me', [AuthController::class, 'me']);
-        Route::post('/auth/logout', [AuthController::class, 'logout']);
-        Route::put('/profile', [AuthController::class, 'updateProfile']);
+        // Auth (public)
+        Route::post('/auth/login', [AuthController::class, 'login']);
+        Route::post('/auth/register', [AuthController::class, 'register']);
+        Route::post('/auth/google', [AuthController::class, 'google']);
+        Route::post('/auth/phone', [AuthController::class, 'phone']);
+        Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+        Route::post('/auth/2fa/verify', [AuthController::class, 'twoFactorVerify']);
 
-        Route::post('/episodes/{episode}/unlock', [EpisodeController::class, 'unlock']);
-        Route::post('/episodes/{episode}/start', [EpisodeController::class, 'start']);
-        Route::post('/episodes/{episode}/progress', [EpisodeController::class, 'progress']);
-        Route::post('/episodes/{episode}/report', [EpisodeController::class, 'report']);
+        // Authenticated
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('/auth/me', [AuthController::class, 'me']);
+            Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+            Route::post('/auth/logout', [AuthController::class, 'logout']);
+            Route::delete('/auth/account', [AuthController::class, 'destroyAccount']);
+            Route::post('/auth/password/update', [AuthController::class, 'updatePassword']);
+            Route::post('/auth/email-otp/resend', [AuthController::class, 'resendEmailOtp']);
+            Route::post('/auth/email-otp/verify', [AuthController::class, 'verifyEmailOtp']);
+            Route::post('/auth/2fa/setup', [AuthController::class, 'twoFactorSetup']);
+            Route::post('/auth/2fa/confirm', [AuthController::class, 'twoFactorConfirm']);
+            Route::post('/auth/2fa/disable', [AuthController::class, 'twoFactorDisable']);
 
-        Route::get('/my-list', [LibraryController::class, 'myList']);
-        Route::post('/series/{series}/favorite', [LibraryController::class, 'toggleFavorite']);
-        Route::post('/series/{series}/like', [LibraryController::class, 'toggleLike']);
-        Route::get('/history', [LibraryController::class, 'history']);
-        Route::delete('/history/{series}', [LibraryController::class, 'removeHistory']);
+            Route::put('/profile', [AccountController::class, 'updateProfile']);
+            Route::post('/profile/avatar', [AccountController::class, 'uploadAvatar']);
+            Route::delete('/profile/avatar', [AccountController::class, 'deleteAvatar']);
 
-        Route::get('/wallet', [WalletController::class, 'wallet']);
-        Route::post('/checkout', [WalletController::class, 'checkout']);
-        Route::get('/rewards', [RewardController::class, 'index']);
-        Route::post('/rewards/checkin', [RewardController::class, 'checkin']);
-        Route::post('/rewards/tasks/{task}/complete', [RewardController::class, 'completeTask']);
+            Route::get('/notification-settings', [InboxController::class, 'notificationSettings']);
+            Route::put('/notification-settings', [InboxController::class, 'updateNotificationSettings']);
 
-        Route::get('/notifications', [NotificationController::class, 'index']);
-        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
-        Route::post('/notifications/{id}/read', [NotificationController::class, 'read']);
-        Route::post('/devices', [NotificationController::class, 'registerDevice']);
+            Route::get('/my-list', [LibraryController::class, 'myList']);
+            Route::get('/my-list/ids', [LibraryController::class, 'myListIds']);
+            Route::post('/my-list/{series}/toggle', [LibraryController::class, 'toggle']);
+
+            Route::get('/continue-watching', [LibraryController::class, 'continueWatching']);
+            Route::delete('/continue-watching', [LibraryController::class, 'clearContinueWatching']);
+            Route::delete('/continue-watching/{series}', [LibraryController::class, 'destroyContinueWatching']);
+
+            Route::put('/watch/progress', [LibraryController::class, 'progress']);
+
+            Route::post('/series/{series}/like', [CatalogController::class, 'like']);
+            Route::post('/search/track', [CatalogController::class, 'searchTrack']);
+
+            Route::post('/episodes/{episode}/unlock', [EpisodeController::class, 'unlock']);
+            Route::post('/episodes/{episode}/report', [EpisodeController::class, 'report']);
+
+            Route::post('/payments/checkout', [WalletController::class, 'checkout']);
+            Route::get('/payments/orders/{order}', [WalletController::class, 'orderShow']);
+            Route::post('/payments/google-play/verify', [WalletController::class, 'googlePlayVerify']);
+            Route::post('/payments/app-store/verify', [WalletController::class, 'appStoreVerify']);
+            Route::get('/wallet/payment-orders', [WalletController::class, 'paymentOrders']);
+            Route::get('/wallet/unlocked-episodes', [WalletController::class, 'unlockedEpisodes']);
+
+            Route::get('/rewards/config', [RewardController::class, 'config']);
+            Route::post('/rewards/checkin', [RewardController::class, 'checkin']);
+            Route::post('/rewards/tasks/{task}/claim', [RewardController::class, 'claimTask']);
+            Route::get('/referral', [RewardController::class, 'referral']);
+            Route::post('/referral/redeem', [RewardController::class, 'redeem']);
+            Route::post('/ads/ticket', [RewardController::class, 'adTicket']);
+
+            Route::get('/inbox', [InboxController::class, 'index']);
+            Route::get('/inbox/unread-count', [InboxController::class, 'unreadCount']);
+            Route::post('/inbox/read-all', [InboxController::class, 'readAll']);
+            Route::post('/inbox/{id}/read', [InboxController::class, 'read']);
+            Route::delete('/inbox/{id}', [InboxController::class, 'destroy']);
+
+            Route::get('/devices', [DeviceController::class, 'index']);
+            Route::post('/devices/logout-all', [DeviceController::class, 'logoutAll']);
+            Route::delete('/devices/logout-all', [DeviceController::class, 'logoutAll']);
+            Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
+            Route::post('/device/register', [DeviceController::class, 'register']);
+            Route::post('/device/push-token', [DeviceController::class, 'pushToken']);
+
+            Route::get('/support/tickets', [SupportController::class, 'index']);
+            Route::post('/support/tickets', [SupportController::class, 'store']);
+            Route::get('/support/tickets/{ticket}', [SupportController::class, 'show']);
+            Route::post('/support/tickets/{ticket}/reply', [SupportController::class, 'reply']);
+        });
     });
 });
 

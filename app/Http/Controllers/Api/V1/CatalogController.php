@@ -2,127 +2,389 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\EpisodeUnlock;
 use App\Models\Series;
+use App\Models\SeriesLike;
 use App\Models\WatchHistory;
-use App\Support\ApiPresenter;
+use App\Support\AppPresenter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
-class CatalogController extends Controller
+class CatalogController extends ApiController
 {
-    public function categories()
+    public function home()
     {
-        $categories = Category::where('is_active', true)
-            ->orderBy('sort_order')->orderBy('id')
-            ->get()
-            ->map(fn (Category $category) => [
+        $card = fn (Series $series) => AppPresenter::seriesCard($series, true, true);
+        $active = fn () => Series::where('status', 'active');
+
+        $hero = $active()->where('is_featured', true)->with('categories')->orderByDesc('id')->limit(5)->get();
+        $categories = Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+
+        $sections = [];
+        $sections[] = [
+            'key' => 'new_releases',
+            'title' => 'New releases',
+            'items' => $active()->with('categories')->orderByDesc('created_at')->orderByDesc('id')->limit(10)->get()->map($card)->values()->all(),
+        ];
+        $sections[] = [
+            'key' => 'popular',
+            'title' => 'Popular',
+            'items' => $active()->with('categories')->orderByDesc('views')->limit(10)->get()->map($card)->values()->all(),
+        ];
+
+        $featuredGenre = Category::where('is_active', true)
+            ->where('slug', (string) setting('home_featured_genre', 'revenge'))
+            ->first();
+        if ($featuredGenre) {
+            $items = $this->seriesInCategory($featuredGenre);
+            if ($items->isNotEmpty()) {
+                $sections[] = [
+                    'key' => $featuredGenre->slug,
+                    'title' => $featuredGenre->name,
+                    'items' => $items->map($card)->values()->all(),
+                ];
+            }
+        }
+
+        $sections[] = [
+            'key' => 'premium',
+            'title' => 'Premium',
+            'items' => $active()->where('is_premium', true)->with('categories')->orderByDesc('created_at')->orderByDesc('id')->limit(10)->get()->map($card)->values()->all(),
+        ];
+
+        foreach ($categories->take(8) as $category) {
+            $items = $this->seriesInCategory($category);
+            if ($items->isEmpty()) {
+                continue;
+            }
+            $sections[] = [
+                'key' => 'genre:'.$category->slug,
+                'title' => $category->name,
+                'category_slug' => $category->slug,
+                'genre' => $category->name,
+                'items' => $items->map($card)->values()->all(),
+            ];
+        }
+
+        return $this->ok([
+            'hero' => $hero->map($card)->values()->all(),
+            'categories' => $categories->map(fn (Category $category) => [
                 'id' => $category->id,
                 'name' => $category->name,
                 'slug' => $category->slug,
-                'description' => $category->description,
-                'icon' => $category->icon,
-                'image' => $category->image ? asset_url($category->image) : null,
-                'sort_order' => (int) $category->sort_order,
-            ])->values();
-
-        return response()->json(['status' => true, 'data' => $categories]);
+                'image_url' => AppPresenter::url($category->image) ?: null,
+            ])->values()->all(),
+            'sections' => $sections,
+        ]);
     }
 
-    public function index(Request $request)
+    public function genres()
     {
-        $query = Series::query()->where('status', 'active')->with('categories')->withCount('episodes');
+        $categories = Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
+        $sections = [];
 
-        if ($request->filled('category')) {
-            $slug = (string) $request->query('category');
-            $query->whereHas('categories', fn ($q) => $q->where('slug', $slug));
+        foreach ($categories as $category) {
+            $items = $this->seriesInCategory($category);
+            if ($items->isEmpty()) {
+                continue;
+            }
+            $sections[] = [
+                'key' => 'genre:'.$category->slug,
+                'title' => $category->name,
+                'category' => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                    'image_url' => AppPresenter::url($category->image) ?: null,
+                ],
+                'items' => $items->map(fn (Series $series) => AppPresenter::seriesCard($series))->values()->all(),
+            ];
         }
-        if ($request->filled('search')) {
-            $term = trim((string) $request->query('search'));
-            $query->where(function ($q) use ($term) {
-                $q->where('title', 'like', '%' . $term . '%')->orWhere('synopsis', 'like', '%' . $term . '%');
+
+        return $this->ok(['sections' => $sections]);
+    }
+
+    private function seriesInCategory(Category $category, int $limit = 20)
+    {
+        return Series::where('status', 'active')
+            ->whereHas('categories', fn ($query) => $query->where('categories.id', $category->id))
+            ->with('categories')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    public function seriesIndex(Request $request)
+    {
+        $query = Series::where('status', 'active');
+
+        if ($request->filled('category_slug')) {
+            $slug = (string) $request->query('category_slug');
+            $query->whereHas('categories', fn ($sub) => $sub->where('categories.slug', $slug));
+        }
+        if ($request->boolean('featured')) {
+            $query->where('is_featured', true);
+        }
+        if ($request->boolean('premium')) {
+            $query->where('is_premium', true);
+        }
+        if ($request->boolean('dubbed')) {
+            $query->where('is_dubbed', true);
+        }
+
+        if ($request->query('sort') === 'popular') {
+            $query->orderByDesc('views');
+        } else {
+            $query->orderByDesc('created_at')->orderByDesc('id');
+        }
+
+        $paginator = $query->paginate(15)->through(fn (Series $series) => AppPresenter::seriesCard($series));
+
+        return $this->ok($paginator);
+    }
+
+    public function seriesShow(string $slug)
+    {
+        return $this->ok(AppPresenter::seriesCard($this->findSeries($slug)));
+    }
+
+    public function like(Request $request, string $series)
+    {
+        $model = $this->findSeries($series);
+        $user = $request->user();
+
+        $existing = SeriesLike::where('user_id', $user->id)->where('series_id', $model->id)->first();
+        if ($existing) {
+            $existing->delete();
+            $model->decrement('likes');
+        } else {
+            SeriesLike::create(['user_id' => $user->id, 'series_id' => $model->id]);
+            $model->increment('likes');
+        }
+
+        $model->refresh();
+
+        return $this->ok([
+            'is_liked' => ! $existing,
+            'likes_count' => (int) $model->likes,
+        ]);
+    }
+
+    public function search(Request $request)
+    {
+        $term = trim((string) ($request->query('q') ?? $request->query('query') ?? $request->query('term') ?? $request->query('search') ?? ''));
+
+        $query = Series::where('status', 'active')->with('categories');
+        if ($term !== '') {
+            $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $term).'%';
+            $query->where(function ($sub) use ($like) {
+                $sub->where('title', 'like', $like)
+                    ->orWhere('synopsis', 'like', $like)
+                    ->orWhereHas('categories', fn ($category) => $category->where('name', 'like', $like));
             });
+            $query->orderByRaw('CASE WHEN title LIKE ? THEN 0 ELSE 1 END', [$like]);
         }
-        if ($request->boolean('featured')) $query->where('is_featured', true);
-        if ($request->boolean('premium')) $query->where('is_premium', true);
-        if ($request->boolean('free')) $query->where('is_premium', false);
+        $query->orderByDesc('views')->orderByDesc('id');
 
-        match ((string) $request->query('sort', 'latest')) {
-            'views' => $query->orderByDesc('views'),
-            'likes' => $query->orderByDesc('likes'),
-            'title' => $query->orderBy('title'),
-            default => $query->orderByDesc('created_at')->orderByDesc('id'),
-        };
+        $paginator = $query->paginate(15)->through(fn (Series $series) => AppPresenter::searchCard($series, $this->searchCount($series->id)));
 
-        $perPage = min(50, max(1, (int) $request->query('per_page', 20)));
-        $series = $query->paginate($perPage)->withQueryString();
+        return $this->ok($paginator);
+    }
 
-        return response()->json([
-            'status' => true,
-            'data' => collect($series->items())->map(fn (Series $s) => ApiPresenter::seriesCard($s))->values(),
-            'meta' => [
-                'current_page' => $series->currentPage(),
-                'per_page' => $series->perPage(),
-                'total' => $series->total(),
-                'last_page' => $series->lastPage(),
-            ],
+    public function searchTrending()
+    {
+        $counts = DB::table('search_tracks')
+            ->selectRaw('series_id, COUNT(*) as total')
+            ->whereNotNull('series_id')
+            ->groupBy('series_id')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->pluck('total', 'series_id');
+
+        $series = Series::where('status', 'active')
+            ->whereIn('id', $counts->keys()->all() ?: [0])
+            ->with('categories')
+            ->get()
+            ->sortByDesc(fn (Series $item) => $counts[$item->id] ?? 0)
+            ->values();
+
+        if ($series->isEmpty()) {
+            $series = Series::where('status', 'active')->with('categories')->orderByDesc('views')->limit(10)->get();
+        }
+
+        return $this->ok([
+            'items' => $series->map(fn (Series $item) => AppPresenter::searchCard($item, (int) ($counts[$item->id] ?? 0)))->values()->all(),
         ]);
     }
 
-    public function show(Request $request, string $slug)
+    public function searchTrack(Request $request)
     {
-        $series = Series::where('slug', $slug)->where('status', 'active')->with(['categories', 'episodes'])->first();
-        if (! $series) {
-            return response()->json(['status' => false, 'message' => 'Series not found.'], 404);
-        }
-        $user = $request->user('sanctum');
+        $seriesId = $request->input('series_id');
+        $term = trim((string) ($request->input('q') ?? $request->input('query') ?? $request->input('term') ?? ''));
 
-        return response()->json(['status' => true, 'data' => ApiPresenter::seriesDetail($series, $user)]);
+        if ($seriesId) {
+            $series = Series::find($seriesId);
+            if (! $series) {
+                return $this->fail('Series not found.', 404);
+            }
+            DB::table('search_tracks')->insert([
+                'term' => $series->title,
+                'series_id' => $series->id,
+                'user_id' => $request->user()?->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $this->ok(['search_count' => (int) DB::table('search_tracks')->where('series_id', $series->id)->count()]);
+        }
+
+        if ($term !== '') {
+            DB::table('search_tracks')->insert([
+                'term' => mb_substr($term, 0, 190),
+                'series_id' => null,
+                'user_id' => $request->user()?->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $this->ok(['search_count' => (int) DB::table('search_tracks')->where('term', $term)->count()]);
+        }
+
+        return $this->fail('Series not found.', 404);
     }
 
-    public function home(Request $request)
+    public function recommendations(Request $request)
     {
+        $limit = min(30, max(1, (int) $request->query('limit', 10)));
         $user = $request->user('sanctum');
-        $with = ['categories'];
 
-        $featured = Series::where('status', 'active')->with($with)->withCount('episodes')
-            ->where('is_featured', true)->orderByDesc('created_at')->take(10)->get();
-        $trending = Series::where('status', 'active')->with($with)->withCount('episodes')
-            ->orderByDesc('views')->take(10)->get();
-        $latest = Series::where('status', 'active')->with($with)->withCount('episodes')
-            ->orderByDesc('created_at')->orderByDesc('id')->take(10)->get();
+        $query = Series::where('status', 'active')->with('categories');
 
-        $continue = [];
+        $genreIds = [];
+        $histories = collect();
         if ($user) {
-            $continue = WatchHistory::where('user_id', $user->id)
-                ->with(['series' => fn ($q) => $q->with('categories')->withCount('episodes'), 'episode'])
-                ->orderByDesc('watched_at')->take(10)->get()
-                ->filter(fn ($h) => $h->series)
-                ->map(fn (WatchHistory $h) => [
-                    'series' => ApiPresenter::seriesCard($h->series),
-                    'episode_id' => $h->episode_id,
-                    'episode_number' => (int) ($h->episode?->number ?? 1),
-                    'progress_ms' => (int) $h->progress_ms,
-                    'duration_ms' => (int) $h->duration_ms,
-                    'watched_at' => $h->watched_at?->toIso8601String(),
-                ])->values();
+            $histories = WatchHistory::where('user_id', $user->id)->with('episode')->orderByDesc('watched_at')->get()->unique('series_id')->keyBy('series_id');
+            $watchedSeriesIds = $histories->keys()->all();
+            if ($watchedSeriesIds) {
+                $genreIds = DB::table('category_series')->whereIn('series_id', $watchedSeriesIds)->pluck('category_id')->unique()->all();
+            }
         }
 
-        $categories = Category::where('is_active', true)->orderBy('sort_order')->orderBy('id')->take(12)->get()
-            ->map(fn (Category $c) => [
-                'id' => $c->id, 'name' => $c->name, 'slug' => $c->slug,
-                'icon' => $c->icon, 'image' => $c->image ? asset_url($c->image) : null,
-            ])->values();
+        if ($genreIds) {
+            $query->whereHas('categories', fn ($sub) => $sub->whereIn('categories.id', $genreIds));
+        }
 
-        return response()->json([
-            'status' => true,
-            'data' => [
-                'featured' => $featured->map(fn (Series $s) => ApiPresenter::seriesCard($s))->values(),
-                'trending' => $trending->map(fn (Series $s) => ApiPresenter::seriesCard($s))->values(),
-                'latest' => $latest->map(fn (Series $s) => ApiPresenter::seriesCard($s))->values(),
-                'continue_watching' => $continue,
-                'categories' => $categories,
+        $series = $query->inRandomOrder()->limit($limit)->get();
+
+        if ($series->count() < $limit) {
+            $fill = Series::where('status', 'active')
+                ->with('categories')
+                ->whereNotIn('id', $series->pluck('id')->all() ?: [0])
+                ->inRandomOrder()
+                ->limit($limit - $series->count())
+                ->get();
+            $series = $series->concat($fill)->values();
+        }
+
+        return $this->ok([
+            'items' => $series->map(function (Series $item) use ($histories) {
+                $history = $histories->get($item->id);
+                $episodeNumber = (int) (optional(optional($history)->episode)->number ?? 1);
+                return AppPresenter::recommendationCard($item, $episodeNumber ?: 1);
+            })->values()->all(),
+        ]);
+    }
+
+    public function watch(Request $request, string $slug)
+    {
+        $series = Series::where('status', 'active')->where('slug', $slug)->with('categories')->firstOrFail();
+        $user = $request->user('sanctum');
+
+        $perPage = 30;
+        $total = $series->episodes()->where('is_active', true)->count();
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = min($pages, max(1, (int) $request->query('episodes_page', 1)));
+
+        $episodes = $series->episodes()->where('is_active', true)->orderBy('number')->forPage($page, $perPage)->get();
+        $unlockIds = AppPresenter::unlockedEpisodeIds($user);
+        $vip = $user ? $user->isVip() : false;
+
+        $resume = AppPresenter::resumeFor($user, $series);
+        $resumeData = null;
+        $resumeNumber = null;
+        if ($resume) {
+            $resumeNumber = (int) (optional($resume->episode)->number ?? 1);
+            $resumeData = [
+                'episode_number' => $resumeNumber,
+                'position_ms' => (int) $resume->progress_ms,
+                'completed' => $this->isCompleted((int) $resume->progress_ms, (int) $resume->duration_ms),
+            ];
+        }
+
+        $activeEpisode = null;
+        $activeNumber = (int) $request->query('episode', 0);
+        if ($activeNumber > 0) {
+            $activeEpisode = $series->episodes()->where('is_active', true)->where('number', $activeNumber)->first();
+        }
+        if (! $activeEpisode && $resumeNumber) {
+            $activeEpisode = $series->episodes()->where('is_active', true)->where('number', $resumeNumber)->first();
+        }
+        if (! $activeEpisode) {
+            $activeEpisode = $series->episodes()->where('is_active', true)->orderBy('number')->first();
+        }
+
+        $adUnlocksToday = 0;
+        if ($user) {
+            $adUnlocksToday = EpisodeUnlock::where('user_id', $user->id)
+                ->where('method', 'ad')
+                ->whereDate('created_at', today())
+                ->count();
+        }
+
+        return $this->ok([
+            'series' => AppPresenter::watchSeries($series, $user),
+            'episodes' => $episodes->map(fn ($episode) => AppPresenter::episode($series, $episode, $user, $unlockIds, $vip))->values()->all(),
+            'episodes_page' => $page,
+            'episodes_per_page' => $perPage,
+            'episodes_total' => $total,
+            'episodes_pages' => $pages,
+            'active_episode' => $activeEpisode ? ['id' => $activeEpisode->id, 'episode_number' => (int) $activeEpisode->number] : null,
+            'resume' => $resumeData,
+            'unlock' => [
+                'method' => (string) setting('episode_unlock_method', 'coins_ads'),
+                'cost' => $this->unlockCost($series),
+                'allow_vip' => setting_bool('episode_unlock_allow_vip', true),
+                'daily_ad_limit' => (int) setting('daily_ad_unlock_limit', 3),
+                'ad_unlocks_today' => $adUnlocksToday,
             ],
         ]);
+    }
+
+    public function unlockCost(Series $series): int
+    {
+        $price = (int) ($series->episode_price ?? 0);
+        return $price > 0 ? $price : (int) setting('episode_unlock_cost', 20);
+    }
+
+    private function isCompleted(int $position, int $duration): bool
+    {
+        return $duration > 0 && ($position / $duration) >= 0.95;
+    }
+
+    private function searchCount(int $seriesId): int
+    {
+        return (int) DB::table('search_tracks')->where('series_id', $seriesId)->count();
+    }
+
+    private function findSeries(string $key): Series
+    {
+        $query = Series::where('status', 'active');
+        $series = ctype_digit($key) ? $query->where('id', (int) $key)->first() : $query->where('slug', $key)->first();
+        if (! $series) {
+            abort(404, 'Series not found.');
+        }
+        return $series;
     }
 }

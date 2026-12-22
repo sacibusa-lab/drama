@@ -2,91 +2,133 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Models\Favorite;
 use App\Models\Series;
-use App\Models\SeriesLike;
 use App\Models\WatchHistory;
-use App\Support\ApiPresenter;
+use App\Support\AppPresenter;
 use Illuminate\Http\Request;
 
-class LibraryController extends Controller
+class LibraryController extends ApiController
 {
     public function myList(Request $request)
     {
-        $user = $request->user();
-        $items = Favorite::where('user_id', $user->id)
-            ->with(['series' => fn ($q) => $q->with('categories')->withCount('episodes')])
-            ->latest('id')->get()
-            ->filter(fn (Favorite $f) => $f->series)
-            ->map(fn (Favorite $f) => ApiPresenter::seriesCard($f->series))->values();
+        $paginator = $request->user()->favorites()
+            ->orderByDesc('favorites.created_at')
+            ->paginate(15)
+            ->through(fn (Series $series) => AppPresenter::seriesCard($series));
 
-        return response()->json(['status' => true, 'data' => $items]);
+        return $this->ok($paginator);
     }
 
-    public function toggleFavorite(Request $request, Series $series)
+    public function myListIds(Request $request)
     {
-        $user = $request->user();
-        $existing = Favorite::where('user_id', $user->id)->where('series_id', $series->id)->first();
-        if ($existing) {
-            $existing->delete();
-            $isFavorite = false;
-        } else {
-            Favorite::create(['user_id' => $user->id, 'series_id' => $series->id]);
-            $isFavorite = true;
+        $ids = $request->user()->favorites()->pluck('series.id')->map(fn ($id) => (int) $id)->values()->all();
+
+        return $this->ok(['ids' => $ids]);
+    }
+
+    public function toggle(Request $request, $series)
+    {
+        $model = Series::where('status', 'active');
+        $model = ctype_digit((string) $series) ? $model->where('id', (int) $series)->first() : $model->where('slug', $series)->first();
+        if (! $model) {
+            return $this->fail('Series not found.', 404);
         }
 
-        return response()->json([
-            'status' => true,
-            'message' => $isFavorite ? 'Added to My List.' : 'Removed from My List.',
-            'is_favorite' => $isFavorite,
-        ]);
-    }
-
-    public function toggleLike(Request $request, Series $series)
-    {
         $user = $request->user();
-        $existing = SeriesLike::where('user_id', $user->id)->where('series_id', $series->id)->first();
+        $existing = Favorite::where('user_id', $user->id)->where('series_id', $model->id)->first();
         if ($existing) {
             $existing->delete();
-            $series->decrement('likes', min((int) $series->likes, 1));
-            $liked = false;
         } else {
-            SeriesLike::create(['user_id' => $user->id, 'series_id' => $series->id]);
-            $series->increment('likes');
-            $liked = true;
+            Favorite::create(['user_id' => $user->id, 'series_id' => $model->id]);
         }
 
-        return response()->json([
-            'status' => true,
-            'liked' => $liked,
-            'likes' => (int) $series->fresh()->likes,
+        return $this->ok(['is_favorited' => ! $existing]);
+    }
+
+    public function continueWatching(Request $request)
+    {
+        $rows = WatchHistory::where('user_id', $request->user()->id)
+            ->with(['series' => fn ($query) => $query->withCount(['episodes as episodes_total']), 'episode'])
+            ->orderByDesc('watched_at')
+            ->get()
+            ->unique('series_id')
+            ->take(20)
+            ->values();
+
+        return $this->ok($rows->map(function (WatchHistory $row) {
+            $series = $row->series;
+            $duration = (int) $row->duration_ms;
+            $position = (int) $row->progress_ms;
+
+            return [
+                'series' => [
+                    'id' => $series->id,
+                    'slug' => $series->slug,
+                    'title' => $series->title,
+                    'poster_url' => AppPresenter::url($series->poster),
+                    'featured_image_url' => AppPresenter::url($series->featured_image) ?: AppPresenter::url($series->poster),
+                    'is_premium' => (bool) $series->is_premium,
+                    'episodes_total' => (int) ($series->episodes_total ?? $series->episodes()->count()),
+                ],
+                'episode_number' => (int) (optional($row->episode)->number ?? 1),
+                'position_ms' => $position,
+                'duration_ms' => $duration,
+                'progress' => $duration > 0 ? round(min(1, $position / $duration), 3) : 0,
+                'completed' => $duration > 0 && ($position / $duration) >= 0.95,
+                'updated_at' => AppPresenter::iso($row->watched_at ?? $row->updated_at),
+            ];
+        })->all());
+    }
+
+    public function progress(Request $request)
+    {
+        $data = $request->validate([
+            'series_id' => ['required', 'integer'],
+            'episode_number' => ['required', 'integer'],
+            'position_ms' => ['required', 'integer', 'min:0'],
+            'duration_ms' => ['nullable', 'integer', 'min:0'],
         ]);
+        $series = Series::find($data['series_id']);
+        if (! $series) {
+            return $this->fail('Series not found.', 404);
+        }
+        $episode = $series->episodes()->where('number', $data['episode_number'])->first();
+        if (! $episode) {
+            return $this->fail('Episode not found.', 404);
+        }
+
+        WatchHistory::updateOrCreate(
+            ['user_id' => $request->user()->id, 'series_id' => $series->id],
+            [
+                'episode_id' => $episode->id,
+                'progress_ms' => (int) $data['position_ms'],
+                'duration_ms' => (int) ($data['duration_ms'] ?? 0),
+                'watched_at' => now(),
+            ]
+        );
+
+        return $this->ok();
     }
 
-    public function history(Request $request)
+    public function clearContinueWatching(Request $request)
     {
-        $user = $request->user();
-        $items = WatchHistory::where('user_id', $user->id)
-            ->with(['series' => fn ($q) => $q->with('categories')->withCount('episodes'), 'episode'])
-            ->orderByDesc('watched_at')->get()
-            ->filter(fn (WatchHistory $h) => $h->series)
-            ->map(fn (WatchHistory $h) => [
-                'series' => ApiPresenter::seriesCard($h->series),
-                'episode_id' => $h->episode_id,
-                'episode_number' => (int) ($h->episode?->number ?? 1),
-                'progress_ms' => (int) $h->progress_ms,
-                'duration_ms' => (int) $h->duration_ms,
-                'watched_at' => $h->watched_at?->toIso8601String(),
-            ])->values();
+        WatchHistory::where('user_id', $request->user()->id)->delete();
 
-        return response()->json(['status' => true, 'data' => $items]);
+        return $this->ok();
     }
 
-    public function removeHistory(Request $request, Series $series)
+    public function destroyContinueWatching(Request $request, $series)
     {
-        $user = $request->user();
-        WatchHistory::where('user_id', $user->id)->where('series_id', $series->id)->delete();
-        return response()->json(['status' => true, 'message' => 'Removed from watch history.']);
+        $query = WatchHistory::where('user_id', $request->user()->id);
+        if (ctype_digit((string) $series)) {
+            $query->where('series_id', (int) $series);
+        } else {
+            $seriesId = Series::where('slug', $series)->value('id');
+            $query->where('series_id', (int) $seriesId);
+        }
+        $query->delete();
+
+        return $this->ok();
     }
 }

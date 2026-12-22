@@ -15,6 +15,7 @@ class User extends Authenticatable
         'name','username','email','phone','avatar','password','role','role_id','status','uid','coins','bonus_coins',
         'vip_expires_at','is_banned','provider','provider_id','signup_source','referral_code',
         'referred_by','email_verified_at','last_seen_at','two_factor_secret','two_factor_confirmed_at','fcm_token',
+        'notification_settings','email_otp','email_otp_expires_at','pending_2fa_challenge',
     ];
 
     protected $hidden = ['password', 'remember_token', 'two_factor_secret'];
@@ -28,6 +29,7 @@ class User extends Authenticatable
             'two_factor_confirmed_at' => 'datetime',
             'is_banned' => 'boolean',
             'two_factor_secret' => 'array',
+            'notification_settings' => 'array',
             'password' => 'hashed',
         ];
     }

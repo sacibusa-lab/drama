@@ -2,129 +2,108 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Controllers\Controller;
 use App\Models\Episode;
 use App\Models\EpisodeReport;
 use App\Models\EpisodeUnlock;
-use App\Models\Series;
-use App\Models\User;
-use App\Models\WatchHistory;
-use App\Support\ApiPresenter;
+use App\Support\AppPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class EpisodeController extends Controller
+class EpisodeController extends ApiController
 {
-    public function show(Request $request, Episode $episode)
+    public function unlock(Request $request, $episode)
     {
-        $series = $episode->series;
-        if (! $series || $series->status !== 'active' || ! $episode->is_active) {
-            return response()->json(['status' => false, 'message' => 'Episode not found.'], 404);
-        }
-        $user = $request->user('sanctum');
-        $unlockIds = $user ? EpisodeUnlock::where('user_id', $user->id)->pluck('episode_id')->all() : [];
-        $locked = episode_is_locked($series, $episode, $user, $unlockIds);
-
-        $data = ApiPresenter::episode($episode, $locked, $user);
-        $data['series'] = ApiPresenter::seriesCard($series->load('categories')->loadCount('episodes'));
-        $data['unlock_price'] = (int) ($series->episode_price ?: setting('episode_unlock_cost', 20));
-        $data['coins'] = $user ? (int) $user->coins : null;
-        $data['vip'] = $user ? $user->isVip() : false;
-
-        return response()->json(['status' => true, 'data' => $data]);
-    }
-
-    public function unlock(Request $request, Episode $episode)
-    {
+        $data = $request->validate(['method' => ['nullable', 'in:coins,ad']]);
         $user = $request->user();
+        $episode = Episode::with('series')->findOrFail($episode);
         $series = $episode->series;
-        $method = (string) $request->input('method', 'coins');
 
-        if (EpisodeUnlock::where('user_id', $user->id)->where('episode_id', $episode->id)->exists()
-            || $user->isVip()
-            || $episode->number <= (int) $series->free_episodes) {
-            return response()->json([
-                'status' => true,
-                'message' => 'Episode is already unlocked.',
-                'data' => $this->unlockedPayload($episode, $user->fresh()),
-            ]);
-        }
-
-        if ($method === 'vip') {
-            return response()->json(['status' => false, 'message' => 'An active VIP membership is required to unlock this episode.'], 422);
-        }
-
-        if ($method === 'ad') {
-            // Rewarded unlocks are only granted by the ad network server-to-server callback.
-            return response()->json([
-                'status' => false,
-                'message' => 'Rewarded unlocks are granted by the ad network. Watch the rewarded ad to unlock this episode.',
-            ], 422);
-        }
-
-        $price = (int) ($series->episode_price ?: setting('episode_unlock_cost', 20));
-        if ($user->coins < $price) {
-            return response()->json(['status' => false, 'message' => 'Not enough coins. Please top up your wallet.'], 422);
-        }
-
-        DB::transaction(function () use ($user, $episode, $price) {
-            $fresh = User::lockForUpdate()->find($user->id);
-            if ($fresh->coins >= $price) {
-                $fresh->decrement('coins', $price);
-                EpisodeUnlock::create(['user_id' => $fresh->id, 'episode_id' => $episode->id, 'method' => 'coins', 'coins_spent' => $price]);
+        $method = $data['method'] ?? 'coins';
+        $unlockIds = AppPresenter::unlockedEpisodeIds($user);
+        $isFree = ! $series->is_premium || $episode->number <= (int) $series->free_episodes;
+        if ($isFree || $user->isVip() || in_array($episode->id, $unlockIds, true)) {
+            if ($method === 'ad' && $this->verifiedAdTicket($request, $episode)) {
+                return $this->ok(['episode_id' => $episode->id, 'unlock_method' => 'ad'], 'Episode unlocked successfully.');
             }
-        });
-
-        log_activity('unlock', 'Episode ' . $episode->number . ' unlocked with ' . $price . ' coins.', $user);
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Episode unlocked successfully!',
-            'data' => $this->unlockedPayload($episode, $user->fresh()),
-        ]);
-    }
-
-    public function start(Request $request, Episode $episode)
-    {
-        $user = $request->user();
-        if ($episode->series && $episode->is_active) {
-            DB::table('episode_starts')->insert([
-                'user_id' => $user->id,
-                'series_id' => $episode->series_id,
-                'episode_id' => $episode->id,
-                'started_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            return $this->ok(null, 'Already unlocked.');
         }
-        return response()->json(['status' => true]);
+
+        if ($method === 'coins') {
+            $cost = (int) ($series->episode_price > 0 ? $series->episode_price : setting('episode_unlock_cost', 20));
+            if ((int) $user->coins < $cost) {
+                return $this->fail('Insufficient coins.', 422);
+            }
+            DB::transaction(function () use ($user, $episode, $cost) {
+                $user->decrement('coins', $cost);
+                EpisodeUnlock::create([
+                    'user_id' => $user->id,
+                    'episode_id' => $episode->id,
+                    'method' => 'coins',
+                    'coins_spent' => $cost,
+                ]);
+            });
+            log_activity('unlock', 'Episode '.$episode->number.' of '.$series->title.' unlocked with coins.', $user);
+
+            return $this->ok(['episode_id' => $episode->id, 'unlock_method' => 'coins'], 'Episode unlocked successfully.');
+        }
+
+        $limit = (int) setting('daily_ad_unlock_limit', 3);
+        $used = EpisodeUnlock::where('user_id', $user->id)
+            ->where('method', 'ad')
+            ->whereDate('created_at', today())
+            ->count();
+        if ($limit > 0 && $used >= $limit) {
+            return $this->fail('Daily ad limit reached.', 422);
+        }
+
+        if (setting_bool('ad_ssv_required', false) && ! $this->verifiedAdTicket($request, $episode)) {
+            return $this->fail('Ad reward not verified.', 422);
+        }
+
+        EpisodeUnlock::create([
+            'user_id' => $user->id,
+            'episode_id' => $episode->id,
+            'method' => 'ad',
+            'coins_spent' => 0,
+        ]);
+        log_activity('unlock', 'Episode '.$episode->number.' of '.$series->title.' unlocked with a rewarded ad.', $user);
+
+        return $this->ok(['episode_id' => $episode->id, 'unlock_method' => 'ad'], 'Episode unlocked successfully.');
     }
 
-    public function progress(Request $request, Episode $episode)
+    private function verifiedAdTicket(Request $request, Episode $episode): bool
     {
-        $user = $request->user();
-        $data = $request->validate([
-            'progress_ms' => ['required', 'integer', 'min:0'],
-            'duration_ms' => ['nullable', 'integer', 'min:0'],
-        ]);
+        $ticket = (string) $request->input('ticket', '');
+        if ($ticket === '') {
+            return false;
+        }
+        $row = DB::table('ad_tickets')
+            ->where('ticket', $ticket)
+            ->where('user_id', $request->user()->id)
+            ->where('type', 'episode')
+            ->where('target_id', $episode->id)
+            ->first();
 
-        $history = WatchHistory::firstOrNew(['user_id' => $user->id, 'series_id' => $episode->series_id]);
-        $history->episode_id = $episode->id;
-        $history->progress_ms = (int) $data['progress_ms'];
-        $history->duration_ms = (int) ($data['duration_ms'] ?? $history->duration_ms ?? 0);
-        $history->watched_at = now();
-        $history->save();
-
-        return response()->json(['status' => true, 'message' => 'Progress saved.']);
+        return $row && $row->rewarded;
     }
 
-    public function report(Request $request, Episode $episode)
+    public function report(Request $request, $episode)
     {
-        $user = $request->user();
         $data = $request->validate([
-            'reason' => ['required', 'string', 'max:120'],
-            'details' => ['nullable', 'string', 'max:1000'],
+            'reason' => ['required', 'string', 'max:190'],
+            'details' => ['nullable', 'string', 'max:2000'],
         ]);
+        $user = $request->user();
+        $episode = Episode::with('series')->findOrFail($episode);
+
+        $pending = EpisodeReport::where('user_id', $user->id)
+            ->where('episode_id', $episode->id)
+            ->where('status', 'pending')
+            ->exists();
+        if ($pending) {
+            return $this->fail('You have already submitted a pending report for this episode. Please wait while our team reviews it.', 422);
+        }
+
         $report = EpisodeReport::create([
             'user_id' => $user->id,
             'episode_id' => $episode->id,
@@ -133,15 +112,20 @@ class EpisodeController extends Controller
             'details' => $data['details'] ?? null,
             'status' => 'pending',
         ]);
-        log_activity('report', 'Reported episode ' . $episode->number . ': ' . $data['reason'], $user);
 
-        return response()->json(['status' => true, 'message' => 'Report submitted successfully. Thank you for letting us know.', 'id' => $report->id]);
-    }
-
-    private function unlockedPayload(Episode $episode, ?User $user): array
-    {
-        $data = ApiPresenter::episode($episode, false, $user);
-        $data['coins'] = $user ? (int) $user->coins : null;
-        return $data;
+        return response()->json([
+            'status' => true,
+            'message' => 'Report successfully submitted. Thank you for your feedback.',
+            'data' => [
+                'episode_id' => $episode->id,
+                'user_id' => $user->id,
+                'reason' => $report->reason,
+                'details' => $report->details,
+                'status' => $report->status,
+                'updated_at' => $report->updated_at?->toJSON(),
+                'created_at' => $report->created_at?->toJSON(),
+                'id' => $report->id,
+            ],
+        ], 201);
     }
 }

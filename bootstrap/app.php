@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'locale' => \App\Http\Middleware\SetLocale::class,
             'maintenance' => \App\Http\Middleware\MaintenanceMode::class,
+            'app.api' => \App\Http\Middleware\AppApiAccess::class,
         ]);
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
