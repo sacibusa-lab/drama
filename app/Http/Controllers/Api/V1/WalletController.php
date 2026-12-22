@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\CoinPackage;
 use App\Models\MembershipPackage;
+use App\Models\Transaction;
 use App\Support\ApiPresenter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class WalletController extends Controller
 {
@@ -51,6 +53,71 @@ class WalletController extends Controller
             ])->values();
 
         return response()->json(['status' => true, 'data' => $packages]);
+    }
+
+    public function checkout(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'item_type' => ['required', 'in:coins,membership'],
+            'item_id' => ['required', 'integer'],
+            'gateway' => ['required', 'string', 'in:google_play,app_store,paystack,stripe,paypal,flutterwave,razorpay'],
+        ]);
+
+        if ($data['item_type'] === 'coins') {
+            $package = CoinPackage::where('is_active', true)->find($data['item_id']);
+            if (! $package) {
+                return response()->json(['status' => false, 'message' => 'This package is no longer available.'], 404);
+            }
+            $name = $package->name;
+            $coins = (int) $package->coins + (int) ($package->bonus_coins ?? 0);
+            $amount = $package->price_amount;
+            $currency = $package->price_currency;
+        } else {
+            $package = MembershipPackage::where('is_active', true)->find($data['item_id']);
+            if (! $package) {
+                return response()->json(['status' => false, 'message' => 'This package is no longer available.'], 404);
+            }
+            $name = $package->name;
+            $coins = 0;
+            $amount = $package->effectivePrice();
+            $currency = $package->currency;
+        }
+
+        $isStore = in_array($data['gateway'], ['google_play', 'app_store'], true);
+        $transaction = Transaction::create([
+            'id' => (string) Str::ulid(),
+            'user_id' => $user->id,
+            'type' => $data['item_type'],
+            'package_id' => $package->id,
+            'package_name' => $name,
+            'coins' => $coins,
+            'amount' => $amount,
+            'currency' => $currency,
+            'gateway' => $data['gateway'],
+            'status' => 'pending',
+            'provider_ref' => $isStore ? (string) Str::ulid() : strtoupper($data['gateway']) . '-' . strtoupper((string) Str::ulid()),
+            'payload' => ['source' => 'app'],
+        ]);
+
+        $payload = [
+            'transaction_id' => $transaction->id,
+            'gateway' => $transaction->gateway,
+            'item_type' => $transaction->type,
+            'package_name' => $transaction->package_name,
+            'coins' => (int) $transaction->coins,
+            'amount' => (float) $transaction->amount,
+            'currency' => $transaction->currency,
+            'status' => $transaction->status,
+        ];
+        if ($isStore) {
+            $payload['product_id'] = $package->code;
+            $payload['verify_url'] = url('/api/v1/payments/' . ($data['gateway'] === 'app_store' ? 'app-store' : 'google-play') . '/verify');
+        } else {
+            $payload['payment_url'] = url('/wallet/pay/' . $transaction->id);
+        }
+
+        return response()->json(['status' => true, 'data' => $payload]);
     }
 
     public function membershipPackages()

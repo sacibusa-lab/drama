@@ -1,12 +1,25 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/auth_controller.dart';
 import '../../core/theme.dart';
+import '../../services/api_service.dart';
+import '../notifications/notifications_screen.dart';
+import '../rewards/rewards_screen.dart';
+import '../wallet/wallet_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _openLink(BuildContext context, String? url) async {
+    if (url == null || url.isEmpty) return;
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the link.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -15,6 +28,7 @@ class ProfileScreen extends ConsumerWidget {
     if (user == null) {
       return const Center(child: Text('Not signed in.', style: TextStyle(color: Colors.white60)));
     }
+    final config = ref.watch(appConfigProvider).maybeWhen(data: (value) => value, orElse: () => null);
     return RefreshIndicator(
       onRefresh: () => ref.read(authControllerProvider.notifier).refreshUser(),
       child: ListView(
@@ -92,6 +106,53 @@ class ProfileScreen extends ConsumerWidget {
             title: const Text('Email verification'),
             subtitle: Text(user.emailVerified ? 'Verified' : 'Not verified', style: const TextStyle(fontSize: 12, color: Colors.white60)),
           ),
+          const Divider(height: 24),
+          ListTile(
+            leading: const Icon(Icons.account_balance_wallet_outlined),
+            title: const Text('Wallet'),
+            subtitle: const Text('Coins, VIP plans and transactions', style: TextStyle(fontSize: 12, color: Colors.white60)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.local_fire_department_outlined),
+            title: const Text('Earn Rewards'),
+            subtitle: const Text('Daily check-in, tasks and invite friends', style: TextStyle(fontSize: 12, color: Colors.white60)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RewardsScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications_none),
+            title: const Text('Notifications'),
+            subtitle: const Text('Messages, offers and updates', style: TextStyle(fontSize: 12, color: Colors.white60)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          ),
+          if (config != null) ...[
+            const Divider(height: 24),
+            if (config.privacyPolicyUrl.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy Policy'),
+                trailing: const Icon(Icons.open_in_new, size: 16),
+                onTap: () => _openLink(context, config.privacyPolicyUrl),
+              ),
+            if (config.termsUrl.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.description_outlined),
+                title: const Text('Terms of Service'),
+                trailing: const Icon(Icons.open_in_new, size: 16),
+                onTap: () => _openLink(context, config.termsUrl),
+              ),
+            if (config.supportEmail.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.support_agent_outlined),
+                title: const Text('Contact support'),
+                subtitle: Text(config.supportEmail, style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                trailing: const Icon(Icons.open_in_new, size: 16),
+                onTap: () => _openLink(context, 'mailto:${config.supportEmail}'),
+              ),
+          ],
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => ref.read(authControllerProvider.notifier).logout(),

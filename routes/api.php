@@ -56,6 +56,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/history/{series}', [LibraryController::class, 'removeHistory']);
 
         Route::get('/wallet', [WalletController::class, 'wallet']);
+        Route::post('/checkout', [WalletController::class, 'checkout']);
         Route::get('/rewards', [RewardController::class, 'index']);
         Route::post('/rewards/checkin', [RewardController::class, 'checkin']);
         Route::post('/rewards/tasks/{task}/complete', [RewardController::class, 'completeTask']);

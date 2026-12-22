@@ -5,7 +5,9 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../models/catalog.dart';
 import '../models/home_feed.dart';
+import '../models/rewards.dart';
 import '../models/user.dart';
+import '../models/wallet.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
 
@@ -163,25 +165,59 @@ class ApiService {
   Future<void> removeHistory(int seriesId) => client.delete('/history/$seriesId');
 
   // ---- Wallet --------------------------------------------------------------
-  Future<Map<String, dynamic>> fetchWallet() async {
+  Future<WalletSummary> fetchWallet() async {
     final response = await client.get('/wallet');
-    return Map<String, dynamic>.from(response['data'] as Map);
+    return WalletSummary.fromJson(Map<String, dynamic>.from(response['data'] as Map));
   }
 
-  Future<List<Map<String, dynamic>>> fetchCoinPackages() async {
+  Future<List<CoinPackageItem>> fetchCoinPackages() async {
     final response = await client.get('/coin-packages');
-    return (response['data'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return (response['data'] as List? ?? const [])
+        .map((e) => CoinPackageItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
-  Future<List<Map<String, dynamic>>> fetchMembershipPackages() async {
+  Future<List<MembershipPackageItem>> fetchMembershipPackages() async {
     final response = await client.get('/membership-packages');
-    return (response['data'] as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    return (response['data'] as List? ?? const [])
+        .map((e) => MembershipPackageItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+  }
+
+  Future<CheckoutSession> createCheckout({required String itemType, required int itemId, required String gateway}) async {
+    final response = await client.post('/checkout', data: {
+      'item_type': itemType,
+      'item_id': itemId,
+      'gateway': gateway,
+    });
+    return CheckoutSession.fromJson(Map<String, dynamic>.from(response['data'] as Map));
+  }
+
+  Future<void> verifyStorePurchase({
+    required String gateway,
+    required String transactionId,
+    required String serverData,
+    String? purchaseId,
+  }) async {
+    if (gateway == 'app_store') {
+      await client.post('/payments/app-store/verify', data: {
+        'transaction_id': transactionId,
+        'receipt': serverData,
+        'provider_ref': ?purchaseId,
+      });
+    } else {
+      await client.post('/payments/google-play/verify', data: {
+        'transaction_id': transactionId,
+        'purchase_token': serverData,
+        'provider_ref': ?purchaseId,
+      });
+    }
   }
 
   // ---- Rewards -------------------------------------------------------------
-  Future<Map<String, dynamic>> fetchRewards() async {
+  Future<RewardsState> fetchRewards() async {
     final response = await client.get('/rewards', query: {'platform': defaultPlatform});
-    return Map<String, dynamic>.from(response['data'] as Map);
+    return RewardsState.fromJson(Map<String, dynamic>.from(response['data'] as Map));
   }
 
   Future<Map<String, dynamic>> dailyCheckin() async {
@@ -195,7 +231,13 @@ class ApiService {
   }
 
   // ---- Notifications -------------------------------------------------------
-  Future<Map<String, dynamic>> fetchNotifications() => client.get('/notifications');
+  Future<({List<AppNotificationItem> items, int unreadCount})> fetchNotifications() async {
+    final response = await client.get('/notifications');
+    final items = (response['data'] as List? ?? const [])
+        .map((e) => AppNotificationItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
+    return (items: items, unreadCount: (response['unread_count'] as num?)?.toInt() ?? 0);
+  }
 
   Future<void> markNotificationRead(String id) => client.post('/notifications/$id/read');
 

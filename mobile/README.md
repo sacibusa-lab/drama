@@ -12,8 +12,16 @@ documented in [`../MOBILE_API.md`](../MOBILE_API.md).
 - Catalog: category lists and search (`GET /series`) with paging, series detail with episode grid,
   lock badges, coin / rewarded-ad unlock flow and favourite toggle.
 - Player: signed stream URL playback, start event, progress report every 10 s and on exit.
-- My List and watch history tabs, profile (coins, VIP badge, referral code, email verification).
-- API service already covers wallet, rewards and notifications endpoints for the next screens.
+- My List and watch history tabs, profile (coins, VIP badge, referral code, email verification,
+  wallet / rewards / notifications shortcuts, legal + support links).
+- Wallet: coin balance, VIP badge, coin packages, membership plans, recent transactions, and the
+  full in-app purchase flow — `POST /checkout` → Google Play Billing / StoreKit purchase
+  (`in_app_purchase`) → `POST /payments/google-play|app-store/verify` → coins/VIP credited.
+  For web gateways (Paystack etc.) the returned `payment_url` is opened in the browser.
+- Earn Rewards: 7-day check-in streak with daily claim, reward tasks and the invite/referral code
+  with copy-to-clipboard.
+- Notifications: list with unread markers, open/mark read, mark all read (bell icon in the home
+  app bar and a Profile shortcut).
 
 ## Requirements
 

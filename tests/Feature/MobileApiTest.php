@@ -388,4 +388,41 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.user.coins', 77)
             ->assertJsonPath('data.transactions', []);
     }
+
+    public function test_checkout_creates_pending_transaction_and_store_verify_credits_coins(): void
+    {
+        $user = $this->makeUser(['coins' => 5]);
+        $token = $user->createToken('test')->plainTextToken;
+        $package = CoinPackage::create(['code' => 'coins_500', 'name' => '500 Coins', 'coins' => 500, 'bonus_coins' => 25, 'price_amount' => 9.99, 'price_currency' => 'USD', 'is_active' => true, 'sort_order' => 1]);
+
+        $checkout = $this->withToken($token)->postJson('/api/v1/checkout', [
+            'item_type' => 'coins', 'item_id' => $package->id, 'gateway' => 'google_play',
+        ])->assertOk()->assertJsonPath('status', true);
+
+        $transactionId = $checkout->json('data.transaction_id');
+        $this->assertNotEmpty($transactionId);
+        $this->assertSame('coins_500', $checkout->json('data.product_id'));
+        $this->assertSame(9.99, $checkout->json('data.amount'));
+        $this->assertSame(525, $checkout->json('data.coins'));
+        $this->assertSame(url('/api/v1/payments/google-play/verify'), $checkout->json('data.verify_url'));
+        $this->assertDatabaseHas('transactions', ['id' => $transactionId, 'user_id' => $user->id, 'status' => 'pending', 'gateway' => 'google_play']);
+
+        $this->postJson('/api/v1/payments/google-play/verify', [
+            'transaction_id' => $transactionId, 'purchase_token' => 'gp-token-abc',
+        ])->assertOk()->assertJsonPath('status', true);
+
+        $this->assertDatabaseHas('transactions', ['id' => $transactionId, 'status' => 'paid', 'provider_ref' => 'gp-token-abc']);
+        $this->assertSame(530, (int) $user->fresh()->coins);
+
+        $membership = MembershipPackage::create(['code' => 'vip_month', 'name' => 'VIP Monthly', 'days' => 30, 'amount' => 9.99, 'currency' => 'USD', 'is_active' => true, 'sort_order' => 1]);
+        $webCheckout = $this->withToken($token)->postJson('/api/v1/checkout', [
+            'item_type' => 'membership', 'item_id' => $membership->id, 'gateway' => 'paystack',
+        ])->assertOk();
+        $this->assertStringContainsString('/wallet/pay/', $webCheckout->json('data.payment_url'));
+        $this->assertArrayNotHasKey('product_id', $webCheckout->json('data'));
+
+        $this->withToken($token)->postJson('/api/v1/checkout', [
+            'item_type' => 'coins', 'item_id' => 999, 'gateway' => 'app_store',
+        ])->assertStatus(404);
+    }
 }

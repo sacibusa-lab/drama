@@ -8,6 +8,7 @@ import '../../services/api_service.dart';
 import '../../widgets/section_row.dart';
 import '../catalog/series_detail_screen.dart';
 import '../catalog/series_list_screen.dart';
+import '../notifications/notifications_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -32,6 +33,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: const Text('ViralStories', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            icon: const Icon(Icons.notifications_none),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          ),
           IconButton(
             tooltip: 'Search',
             icon: const Icon(Icons.search),

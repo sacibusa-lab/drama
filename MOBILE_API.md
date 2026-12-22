@@ -90,11 +90,18 @@ User object: `id, uid, name, username, email, phone, avatar, coins, bonus_coins,
 ## 5. Wallet & rewards (protected)
 
 - `GET /wallet` → `{ data: { user, transactions[] } }` (last 20 transactions: `id, type, package_name, coins, amount, currency, gateway, status, paid_at, created_at`).
+- `POST /checkout` — body `item_type: coins|membership, item_id, gateway: google_play|app_store|paystack|stripe|paypal|flutterwave|razorpay`.
+  Creates a pending transaction and returns:
+  `{ transaction_id, gateway, item_type, package_name, coins, amount, currency, status }` plus
+  - store gateways (`google_play`, `app_store`): `product_id` (package `code`, use it as the store product id) and `verify_url`;
+  - web gateways: `payment_url` (open in a WebView/browser; the webhook marks the order paid).
+  After a store purchase completes, call `POST /payments/google-play/verify` (`purchase_token`, `transaction_id`) or
+  `POST /payments/app-store/verify` (`receipt`/`signedPayload`, `transaction_id`) — the transaction is marked paid and coins/VIP are credited.
 - `GET /rewards` → `{ coins, checked_in_today, streak, next_day, next_reward, schedule[], tasks[], referral_code, invite_inviter_coins, invite_invitee_coins, friends_joined }` (send `platform=android|ios`).
 - `POST /rewards/checkin` → daily streak reward (`status, message, data { day, coins, balance }`).
 - `POST /rewards/tasks/{task}/complete` → daily task reward.
 
-In-app purchases: after a store purchase, call `POST /payments/google-play/verify` (`purchase_token`, `transaction_id?`) or `POST /payments/app-store/verify` (`receipt`/`signedPayload`, `transaction_id?`) with the transaction id created by the checkout (see below).
+In-app purchases use the `POST /checkout` → store billing → `POST /payments/*/verify` flow described above.
 
 ## 6. Notifications & devices (protected)
 
