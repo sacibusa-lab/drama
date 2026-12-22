@@ -10,7 +10,7 @@ class EpisodeReportController extends Controller
 {
     public function index(Request $request)
     {
-        $status = $request->query('status', 'all');
+        $status = $request->query('status', 'pending');
         $query = EpisodeReport::with(['user', 'episode', 'series']);
         if (in_array($status, ['pending', 'investigating', 'resolved', 'dismissed'], true)) {
             $query->where('status', $status);
