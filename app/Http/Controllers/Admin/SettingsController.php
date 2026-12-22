@@ -205,9 +205,15 @@ class SettingsController extends Controller
     {
         try {
             DB::connection()->getPdo();
-            return back()->with('success', 'Database connection is healthy.');
+            return response()->json([
+                'success' => true,
+                'message' => 'Connected successfully — driver: ' . DB::connection()->getDriverName() . ', database: ' . DB::connection()->getDatabaseName(),
+            ]);
         } catch (\Throwable $e) {
-            return back()->with('error', 'Database connection failed: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Connection failed: ' . $e->getMessage(),
+            ]);
         }
     }
 
