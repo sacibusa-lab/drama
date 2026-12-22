@@ -1,0 +1,78 @@
+# ViralStories AI — Flutter app
+
+Android + iOS client for the ViralStories AI short-drama platform. It talks to the Laravel REST API
+documented in [`../MOBILE_API.md`](../MOBILE_API.md).
+
+## Features in this build
+
+- Bootstrap from `GET /api/v1/app/config` (branding, colours, feature flags, social/legal links).
+- Email sign-in and registration (with optional referral code), session persisted in
+  `SharedPreferences`, automatic restore + profile refresh, sign-out.
+- Home feed: categories, continue watching (with progress bars), featured / trending / latest rows.
+- Catalog: category lists and search (`GET /series`) with paging, series detail with episode grid,
+  lock badges, coin / rewarded-ad unlock flow and favourite toggle.
+- Player: signed stream URL playback, start event, progress report every 10 s and on exit.
+- My List and watch history tabs, profile (coins, VIP badge, referral code, email verification).
+- API service already covers wallet, rewards and notifications endpoints for the next screens.
+
+## Requirements
+
+- Flutter 3.50+ (Dart 3.14+) — https://docs.flutter.dev/get-started/install
+- Android Studio (Android SDK) for Android builds; Xcode + CocoaPods for iOS builds.
+
+## Run
+
+```bash
+cd mobile
+flutter pub get
+
+# Android emulator / device against the local backend (10.0.2.2 reaches the host):
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+
+# iOS simulator against the local backend:
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+
+# Production build (default base URL is https://viralstoriesai.com/api/v1):
+flutter run
+```
+
+`API_BASE_URL` defaults to `https://viralstoriesai.com/api/v1`.
+
+## Tests & analysis
+
+```bash
+flutter analyze
+flutter test
+```
+
+## Project layout
+
+```
+lib/
+  main.dart                     entry point
+  app.dart                      MaterialApp, theme, auth gate, bottom navigation shell
+  core/
+    api_client.dart             Dio client, bearer token interceptor, ApiException
+    auth_controller.dart        Riverpod auth state + SharedPreferences persistence
+    app_config.dart             /app/config model
+    theme.dart                  brand colour theme + number/duration helpers
+  models/                       AppUser, Series, Episode, SeriesDetail, HomeFeed, ...
+  services/api_service.dart     typed wrapper around every v1 endpoint
+  features/
+    auth/                       login + register screens
+    home/                       home feed
+    catalog/                    series list (paging/search) + series detail with unlock flow
+    player/                     video player + progress reporting
+    library/                    my list + watch history
+    profile/                    account summary + sign out
+  widgets/                      poster card, section row
+```
+
+## Android / iOS notes
+
+- `android/app/src/main/res/xml/network_security_config.xml` allows cleartext HTTP only for
+  `10.0.2.2`, `localhost` and `127.0.0.1`, so production traffic stays HTTPS-only.
+- Android app id / iOS bundle id: `com.viralstoriesai.viralstories`.
+- Push notifications (FCM), Google/Apple sign-in and in-app purchases are wired on the backend
+  (`/api/v1/devices`, `/api/v1/auth/google|apple`, `/api/v1/payments/*`) and will be added to the
+  app in the next iterations.
