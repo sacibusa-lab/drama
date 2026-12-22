@@ -26,10 +26,10 @@ class PaymentController extends Controller
         $data = $request->validate([
             'store_currency' => ['required', 'string', 'in:' . implode(',', array_keys(self::CURRENCIES))],
             'episode_unlock_cost' => ['nullable', 'integer', 'min:0'],
-            'episode_unlock_method' => ['nullable', 'in:coins,coins_ads,coins_only'],
+            'episode_unlock_method' => ['nullable', 'in:coins,coins_ads'],
             'daily_ad_unlock_limit' => ['nullable', 'integer', 'min:0'],
-            'web_ad_provider' => ['nullable', 'in:adsense,custom,off'],
-            'web_ad_type' => ['nullable', 'in:rewarded_video,full_page'],
+            'web_ad_provider' => ['nullable', 'in:adsense,custom,none'],
+            'web_ad_type' => ['nullable', 'in:rewarded,interstitial'],
         ]);
         setting_put('store_currency', $data['store_currency']);
         setting_put('currency', $data['store_currency']);
@@ -40,7 +40,7 @@ class PaymentController extends Controller
         setting_put('daily_ad_unlock_limit', (string) ($data['daily_ad_unlock_limit'] ?? 3));
         setting_put('ad_ssv_required', $request->boolean('ad_ssv_required') ? '1' : '0');
         setting_put('web_ad_provider', $data['web_ad_provider'] ?? 'adsense');
-        setting_put('web_ad_type', $data['web_ad_type'] ?? 'rewarded_video');
+        setting_put('web_ad_type', $data['web_ad_type'] ?? 'rewarded');
         log_activity('update', 'Updated monetization settings.', $request->user());
         return back()->with('success', 'Monetization settings saved.');
     }
