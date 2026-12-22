@@ -120,14 +120,17 @@ class ApiController extends Controller
 
     private function authResponse(User $user)
     {
+        if ($user->is_banned) {
+            return response()->json(['status' => false, 'message' => 'Your account has been suspended. Please contact support.'], 403);
+        }
+        $user->forceFill(['last_seen_at' => now()])->save();
+        $token = $user->createToken('mobile')->plainTextToken;
+
         return response()->json([
             'status' => true,
-            'token' => Str::random(60),
-            'user' => [
-                'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
-                'uid' => $user->uid, 'coins' => $user->coins, 'vip' => $user->isVip(),
-                'vip_expires_at' => $user->vip_expires_at?->toIso8601String(),
-            ],
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'user' => \App\Support\ApiPresenter::user($user),
         ]);
     }
 }

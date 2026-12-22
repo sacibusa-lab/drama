@@ -240,3 +240,28 @@ if (!function_exists('payment_gateways_config')) {
         return $defaults;
     }
 }
+
+if (!function_exists('episode_stream_url')) {
+    function episode_stream_url(\App\Models\Episode $episode, $user = null): string
+    {
+        if (! $episode->video_path) return '';
+        $expires = time() + 7200;
+        $path = $episode->video_path;
+        $uid = $user?->id ?? 0;
+        $sig = hash_hmac('sha256', $path . '|' . $expires . '|' . $uid, config('app.key'));
+        return url('/video-stream') . '?' . http_build_query([
+            'expires' => $expires, 'path' => $path, 'uid' => $uid, 'signature' => $sig,
+        ]);
+    }
+}
+
+if (!function_exists('episode_is_locked')) {
+    function episode_is_locked(\App\Models\Series $series, \App\Models\Episode $episode, $user, array $unlockIds): bool
+    {
+        if (! $series->is_premium) return false;
+        if ($episode->number <= (int) $series->free_episodes) return false;
+        if ($user && method_exists($user, 'isVip') && $user->isVip()) return false;
+        if ($user && in_array($episode->id, $unlockIds, true)) return false;
+        return true;
+    }
+}
