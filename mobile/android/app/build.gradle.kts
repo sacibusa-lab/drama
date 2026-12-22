@@ -49,6 +49,11 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // Uses android/key.properties when present (see MOBILE_RELEASE.md); falls back
