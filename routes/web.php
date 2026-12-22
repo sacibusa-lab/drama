@@ -85,8 +85,8 @@ Route::middleware('maintenance')->group(function () {
         Route::post('/notifications/read-all', [DashboardController::class, 'readAllNotifications'])->name('admin.notifications.read-all');
         Route::delete('/notifications/{id}', [DashboardController::class, 'destroyNotification'])->name('admin.notifications.destroy');
         Route::get('/profile', [DashboardController::class, 'profile'])->name('admin.profile');
-        Route::post('/profile', [DashboardController::class, 'updateProfile'])->name('admin.profile.update');
-        Route::post('/profile/password', [DashboardController::class, 'updatePassword'])->name('admin.profile.password');
+        Route::match(['post', 'patch'], '/profile', [DashboardController::class, 'updateProfile'])->name('admin.profile.update');
+        Route::match(['post', 'put'], '/profile/password', [DashboardController::class, 'updatePassword'])->name('admin.profile.password');
         Route::get('/activity-logs', [DashboardController::class, 'activityLogs'])->name('admin.activity-logs');
         Route::get('/system-status', [DashboardController::class, 'systemStatus'])->name('admin.system-status');
         Route::get('/global-search', [DashboardController::class, 'globalSearch'])->name('admin.global-search');
