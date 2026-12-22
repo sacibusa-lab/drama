@@ -16,6 +16,7 @@ use App\Services\AdMobSsvVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class MobileApiTest extends TestCase
@@ -496,5 +497,66 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.push.firebase.apiKey', 'AIza-test')
             ->assertJsonPath('data.push.firebase.projectId', 'viralstories-prod')
             ->assertJsonPath('data.push.firebase.storageBucket', 'viralstories-prod.appspot.com');
+    }
+
+    public function test_store_receipts_are_verified_with_store_apis_when_configured(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $this->assertNotFalse($key);
+        openssl_pkey_export($key, $privateKey);
+        setting_put('google_play_service_account_json', json_encode([
+            'client_email' => 'svc@viralstories.iam.gserviceaccount.com', 'private_key' => $privateKey,
+        ]));
+        setting_put('android_package_name', 'com.viralstoriesai.viralstories');
+        setting_put('app_store_shared_secret', 'shared-secret');
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.test']),
+            'androidpublisher.googleapis.com/*' => Http::sequence()
+                ->push(['purchaseState' => 0, 'purchaseType' => 0])
+                ->push(['purchaseState' => 1]),
+            'buy.itunes.apple.com/verifyReceipt' => Http::response(['status' => 21007]),
+            'sandbox.itunes.apple.com/verifyReceipt' => Http::sequence()
+                ->push(['status' => 0])
+                ->push(['status' => 21002]),
+        ]);
+
+        $user = $this->makeUser(['coins' => 0]);
+        $token = $user->createToken('test')->plainTextToken;
+        $package = CoinPackage::create([
+            'code' => 'coins_100', 'name' => '100 Coins', 'coins' => 100, 'bonus_coins' => 0,
+            'price_amount' => 1.99, 'price_currency' => 'USD', 'is_active' => true, 'sort_order' => 1,
+        ]);
+        $checkout = fn (string $gateway) => $this->withToken($token)->postJson('/api/v1/checkout', [
+            'item_type' => 'coins', 'item_id' => $package->id, 'gateway' => $gateway,
+        ])->assertOk()->json('data.transaction_id');
+
+        $validGoogle = $checkout('google_play');
+        $this->postJson('/api/v1/payments/google-play/verify', [
+            'transaction_id' => $validGoogle, 'purchase_token' => 'gp-valid',
+        ])->assertOk();
+        $this->assertDatabaseHas('transactions', ['id' => $validGoogle, 'status' => 'paid']);
+        $this->assertSame(100, (int) $user->fresh()->coins);
+
+        $cancelledGoogle = $checkout('google_play');
+        $this->postJson('/api/v1/payments/google-play/verify', [
+            'transaction_id' => $cancelledGoogle, 'purchase_token' => 'gp-cancelled',
+        ])->assertStatus(422)->assertJsonPath('status', false);
+        $this->assertDatabaseHas('transactions', ['id' => $cancelledGoogle, 'status' => 'pending']);
+        $this->assertSame(100, (int) $user->fresh()->coins);
+
+        $validApple = $checkout('app_store');
+        $this->postJson('/api/v1/payments/app-store/verify', [
+            'transaction_id' => $validApple, 'receipt' => base64_encode('receipt-1'),
+        ])->assertOk();
+        $this->assertDatabaseHas('transactions', ['id' => $validApple, 'status' => 'paid']);
+        $this->assertSame(200, (int) $user->fresh()->coins);
+
+        $invalidApple = $checkout('app_store');
+        $this->postJson('/api/v1/payments/app-store/verify', [
+            'transaction_id' => $invalidApple, 'receipt' => base64_encode('receipt-2'),
+        ])->assertStatus(422);
+        $this->assertDatabaseHas('transactions', ['id' => $invalidApple, 'status' => 'pending']);
+        $this->assertSame(200, (int) $user->fresh()->coins);
     }
 }

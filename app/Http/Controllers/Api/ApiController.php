@@ -74,28 +74,50 @@ class ApiController extends Controller
         return response('OK', 200);
     }
 
-    public function appStoreVerify(Request $request)
+    public function appStoreVerify(Request $request, \App\Services\StoreReceiptVerifier $verifier)
     {
         $transactionId = $request->input('transaction_id');
-        if ($transactionId) {
-            $tx = Transaction::find($transactionId);
-            if ($tx) mark_transaction_paid($tx, ['provider_ref' => $request->input('provider_ref') ?: $tx->provider_ref]);
-        }
+        $receipt = (string) ($request->input('receipt') ?: $request->input('signedPayload') ?: '');
         if (!$request->filled('receipt') && !$transactionId && !$request->filled('signedPayload')) {
             return response()->json(['status' => false, 'message' => 'Receipt data is required.'], 422);
+        }
+        $tx = $transactionId ? Transaction::find($transactionId) : null;
+        if ($tx && $receipt !== '') {
+            $result = $verifier->appStore($receipt);
+            if ($result === false) {
+                log_activity('payment', 'App Store receipt rejected for order ' . $tx->id . '.');
+                return response()->json(['status' => false, 'message' => 'The App Store receipt could not be verified.'], 422);
+            }
+            if ($result === null) {
+                log_activity('payment', 'App Store receipt accepted without server verification (verifier not configured).');
+            }
+        }
+        if ($tx) {
+            mark_transaction_paid($tx, ['provider_ref' => $request->input('provider_ref') ?: $tx->provider_ref]);
         }
         return response()->json(['status' => true, 'message' => 'Receipt verified.']);
     }
 
-    public function googlePlayVerify(Request $request)
+    public function googlePlayVerify(Request $request, \App\Services\StoreReceiptVerifier $verifier)
     {
         $transactionId = $request->input('transaction_id');
-        if ($transactionId) {
-            $tx = Transaction::find($transactionId);
-            if ($tx) mark_transaction_paid($tx, ['provider_ref' => $request->input('purchase_token') ?: $tx->provider_ref]);
-        }
-        if (!$request->filled('purchase_token') && !$transactionId) {
+        $purchaseToken = (string) ($request->input('purchase_token') ?: '');
+        if ($purchaseToken === '' && !$transactionId) {
             return response()->json(['status' => false, 'message' => 'purchase_token is required.'], 422);
+        }
+        $tx = $transactionId ? Transaction::find($transactionId) : null;
+        if ($tx && $purchaseToken !== '') {
+            $result = $verifier->googlePlay($purchaseToken, (string) $tx->package_id);
+            if ($result === false) {
+                log_activity('payment', 'Google Play purchase rejected for order ' . $tx->id . '.');
+                return response()->json(['status' => false, 'message' => 'The Google Play purchase could not be verified.'], 422);
+            }
+            if ($result === null) {
+                log_activity('payment', 'Google Play purchase accepted without server verification (verifier not configured).');
+            }
+        }
+        if ($tx) {
+            mark_transaction_paid($tx, ['provider_ref' => $purchaseToken ?: $tx->provider_ref]);
         }
         return response()->json(['status' => true, 'message' => 'Purchase verified.']);
     }
