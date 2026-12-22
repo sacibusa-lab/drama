@@ -114,11 +114,9 @@ class PaymentController extends Controller
 
     public function rewards(Request $request)
     {
-        $platform = $request->query('platform', 'web');
-        if (!in_array($platform, ['web', 'android', 'ios'], true)) $platform = 'web';
         $config = $this->rewardsConfig();
-        $tasks = RewardTask::where('platform', $platform)->orderBy('sort_order')->orderBy('id')->get();
-        return view('admin.payments.rewards', compact('platform', 'config', 'tasks'));
+        $tasks = RewardTask::orderBy('sort_order')->orderBy('id')->get()->groupBy('platform');
+        return view('admin.payments.rewards', compact('config', 'tasks'));
     }
 
     private function rewardsConfig(): array
