@@ -190,7 +190,7 @@ class MediaController extends Controller
         if ($ext && pathinfo($newName, PATHINFO_EXTENSION) === '') $newName .= '.' . $ext;
         $dir = dirname($path);
         $newPath = $dir . '/' . $newName;
-        $absOld = public_path($path); $absNew = public_path($newPath);
+        $absOld = media_storage_path($path); $absNew = media_storage_path($newPath);
         if (is_file($absOld) && $absOld !== $absNew) @rename($absOld, $absNew);
         $file->update(['name' => $newName, 'path' => $newPath]);
         log_activity('update', 'Renamed media file to ' . $newName . '.', $request->user());
@@ -217,13 +217,14 @@ class MediaController extends Controller
         while (is_file($dir . '/' . $candidate)) { $candidate = $base . '_' . $i . ($ext ? '.' . $ext : ''); $i++; }
         $file->move($dir, $candidate);
         $path = 'media/' . $folder->id . '/' . $candidate;
+        $abs = $dir . '/' . $candidate;
         return MediaFile::create([
             'media_folder_id' => $folder->id,
             'name' => $candidate,
             'path' => $path,
             'disk' => 'public',
-            'mime_type' => $file->getClientMimeType() ?: (function_exists('mime_content_type') && is_file(public_path($path)) ? mime_content_type(public_path($path)) : null),
-            'size' => is_file(public_path($path)) ? filesize(public_path($path)) : 0,
+            'mime_type' => $file->getClientMimeType() ?: (function_exists('mime_content_type') && is_file($abs) ? mime_content_type($abs) : null),
+            'size' => is_file($abs) ? filesize($abs) : 0,
         ]);
     }
 
@@ -253,7 +254,7 @@ class MediaController extends Controller
     private function deletePhysicalFile(string $path): void
     {
         if (str_starts_with($path, 'media/')) {
-            $abs = public_path($path);
+            $abs = media_storage_path($path);
             if (is_file($abs)) @unlink($abs);
         }
     }

@@ -222,4 +222,43 @@ class AdminSeriesAndMediaPagesTest extends TestCase
             ->assertSee('function bulkUploadAssistant()', false)
             ->assertSee('function createFolderForm(seriesList)', false);
     }
+
+    public function test_media_upload_rename_and_delete_use_the_physical_storage_directory(): void
+    {
+        $admin = $this->makeAdmin();
+        $folder = MediaFolder::create(['name' => 'Upload Folder']);
+        $dir = media_storage_path('media/' . $folder->id);
+
+        try {
+            $this->actingAs($admin)
+                ->post('/media', [
+                    'media_folder_id' => $folder->id,
+                    'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('clip.mp4', str_repeat('x', 2048)),
+                ])
+                ->assertRedirect('/media?folder_id=' . $folder->id);
+
+            $file = MediaFile::where('media_folder_id', $folder->id)->firstOrFail();
+            $this->assertFileExists($dir . '/clip.mp4');
+            $this->assertSame(2048, (int) $file->size);
+            $this->assertSame(filesize($dir . '/clip.mp4'), (int) $file->size);
+
+            $this->actingAs($admin)
+                ->put('/media/' . $file->id, ['name' => 'renamed_clip'])
+                ->assertRedirect();
+            $this->assertFileExists($dir . '/renamed_clip.mp4');
+            $this->assertFileDoesNotExist($dir . '/clip.mp4');
+            $this->assertSame('renamed_clip.mp4', $file->fresh()->name);
+
+            $this->actingAs($admin)
+                ->delete('/media/' . $file->id)
+                ->assertRedirect();
+            $this->assertFileDoesNotExist($dir . '/renamed_clip.mp4');
+            $this->assertDatabaseMissing('media_files', ['id' => $file->id]);
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $path) {
+                @unlink($path);
+            }
+            @rmdir($dir);
+        }
+    }
 }
