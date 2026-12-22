@@ -53,6 +53,27 @@ flutter analyze
 flutter test
 ```
 
+## Building an installable app
+
+Local builds need the platform toolchains:
+
+```bash
+# Android (Android Studio + Android SDK installed)
+flutter build apk --release --dart-define=API_BASE_URL=https://viralstoriesai.com/api/v1
+# -> build/app/outputs/flutter-apk/app-release.apk  (signed with the debug key until
+#    you add your release keystore to android/app/build.gradle.kts)
+
+# iOS (macOS with Xcode + CocoaPods; requires an Apple Developer team for a device build)
+flutter build ipa --release --dart-define=API_BASE_URL=https://viralstoriesai.com/api/v1
+```
+
+If you don't have the Android toolchain handy, the GitHub Actions workflow
+[`.github/workflows/mobile.yml`](../.github/workflows/mobile.yml) runs `flutter analyze` +
+`flutter test` and uploads a `viralstories-android-apk` artifact on every push that touches
+`mobile/` (it can also be triggered manually from the Actions tab). Before shipping to the Play
+Store, add your release keystore (`android/key.properties` + signing config) and the store
+products matching the coin/VIP package codes (`coins_*`, `vip_*`).
+
 ## Project layout
 
 ```
