@@ -480,4 +480,21 @@ class MobileApiTest extends TestCase
     {
         $this->get('/api/v1/ads/admob/ssv?user_id=1&custom_data=%7B%7D')->assertStatus(403);
     }
+
+    public function test_app_config_exposes_push_settings_when_firebase_is_configured(): void
+    {
+        $this->getJson('/api/v1/app/config')->assertOk()->assertJsonPath('data.push.enabled', false);
+
+        setting_put('firebase_web_api_key', 'AIza-test');
+        setting_put('firebase_project_id', 'viralstories-prod');
+        setting_put('firebase_web_app_id', '1:123:web:abc');
+        setting_put('firebase_web_messaging_sender_id', '123456');
+
+        $this->getJson('/api/v1/app/config')
+            ->assertOk()
+            ->assertJsonPath('data.push.enabled', true)
+            ->assertJsonPath('data.push.firebase.apiKey', 'AIza-test')
+            ->assertJsonPath('data.push.firebase.projectId', 'viralstories-prod')
+            ->assertJsonPath('data.push.firebase.storageBucket', 'viralstories-prod.appspot.com');
+    }
 }

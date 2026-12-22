@@ -24,6 +24,8 @@ class AppConfig {
     required this.inviteInviterCoins,
     required this.inviteInviteeCoins,
     required this.maintenanceMode,
+    required this.pushEnabled,
+    required this.pushFirebase,
     required this.raw,
   });
 
@@ -51,6 +53,8 @@ class AppConfig {
   final int inviteInviterCoins;
   final int inviteInviteeCoins;
   final bool maintenanceMode;
+  final bool pushEnabled;
+  final Map<String, String> pushFirebase;
   final Map<String, dynamic> raw;
 
   Map<String, dynamic> get ads => Map<String, dynamic>.from((raw['ads'] as Map?) ?? const {});
@@ -66,6 +70,8 @@ class AppConfig {
     final features = section('features');
     final auth = section('auth');
     final rewards = section('rewards');
+    final push = section('push');
+    final firebase = Map<String, dynamic>.from((push['firebase'] as Map?) ?? const {});
 
     return AppConfig(
       appName: app['name'] as String? ?? 'ViralStories AI',
@@ -92,6 +98,8 @@ class AppConfig {
       inviteInviterCoins: (rewards['invite_inviter_coins'] as num?)?.toInt() ?? 50,
       inviteInviteeCoins: (rewards['invite_invitee_coins'] as num?)?.toInt() ?? 30,
       maintenanceMode: app['maintenance_mode'] == true,
+      pushEnabled: push['enabled'] == true,
+      pushFirebase: firebase.map((key, value) => MapEntry(key, value?.toString() ?? '')),
       raw: json,
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/auth_controller.dart';
+import 'core/push.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/gates/config_gate.dart';
@@ -90,10 +91,24 @@ class _AuthGate extends ConsumerStatefulWidget {
 }
 
 class _AuthGateState extends ConsumerState<_AuthGate> {
+  bool _pushStarted = false;
+
   @override
   void initState() {
     super.initState();
     Future.microtask(() => ref.read(authControllerProvider.notifier).restore());
+  }
+
+  Future<void> _registerPush() async {
+    if (_pushStarted) return;
+    _pushStarted = true;
+    try {
+      final config = await ref.read(appConfigProvider.future);
+      final version = ref.read(appVersionProvider).maybeWhen(data: (value) => value, orElse: () => null);
+      await ref.read(pushRegistrarProvider).register(config, appVersion: version?.version);
+    } catch (_) {
+      _pushStarted = false;
+    }
   }
 
   @override
@@ -101,6 +116,7 @@ class _AuthGateState extends ConsumerState<_AuthGate> {
     final auth = ref.watch(authControllerProvider);
     if (!auth.restored) return const _Splash();
     if (!auth.isAuthenticated) return const LoginScreen();
+    if (!_pushStarted) Future.microtask(_registerPush);
     return const MainShell();
   }
 }

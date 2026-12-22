@@ -63,6 +63,17 @@ class AppConfigController extends Controller
                 'email_verification_skip' => setting_enabled('mobile_allow_email_verification_skip'),
                 'username_prefix' => setting('username_prefix', 'Drama'),
             ],
+            'push' => [
+                'enabled' => $this->pushConfigured(),
+                'firebase' => [
+                    'apiKey' => setting('firebase_web_api_key', ''),
+                    'authDomain' => setting('firebase_web_auth_domain', ''),
+                    'projectId' => setting('firebase_project_id', ''),
+                    'messagingSenderId' => setting('firebase_web_messaging_sender_id', ''),
+                    'appId' => setting('firebase_web_app_id', ''),
+                    'storageBucket' => setting('firebase_project_id', '') !== '' ? setting('firebase_project_id', '') . '.appspot.com' : '',
+                ],
+            ],
             'rewards' => [
                 'welcome_bonus_coins' => (int) setting('welcome_bonus_coins', 10),
                 'episode_unlock_cost' => (int) setting('episode_unlock_cost', 20),
@@ -100,5 +111,16 @@ class AppConfigController extends Controller
         ];
 
         return response()->json(['status' => true, 'data' => $config]);
+    }
+
+    private function pushConfigured(): bool
+    {
+        foreach (['firebase_web_api_key', 'firebase_project_id', 'firebase_web_app_id', 'firebase_web_messaging_sender_id'] as $key) {
+            if (trim((string) setting($key, '')) === '') {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
