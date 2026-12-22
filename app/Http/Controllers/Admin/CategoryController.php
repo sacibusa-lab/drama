@@ -11,7 +11,7 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::orderBy('sort_order')->orderBy('id')->get();
+        $categories = Category::with(['parent', 'children'])->orderBy('sort_order')->orderBy('id')->get();
         return view('admin.categories', compact('categories'));
     }
 
@@ -23,6 +23,7 @@ class CategoryController extends Controller
         while (Category::where('slug', $slug)->exists()) $slug = $base . '-' . $i++;
         $data['slug'] = $slug;
         $data['description'] = $data['description'] ?? null;
+        $data['icon'] = ($data['icon'] ?? '') ?: 'clapperboard';
         $cat = Category::create($data);
         log_activity('create', 'Created category ' . $cat->name . '.', $request->user());
         return back()->with('success', 'Category created successfully.');
@@ -37,6 +38,7 @@ class CategoryController extends Controller
             unset($data['slug']);
         }
         $data['description'] = $data['description'] ?? null;
+        if (empty($data['icon'])) unset($data['icon']);
         $category->update($data);
         log_activity('update', 'Updated category ' . $category->name . '.', $request->user());
         return back()->with('success', 'Category updated successfully.');
@@ -60,7 +62,6 @@ class CategoryController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable'],
         ]);
-        $data['icon'] = $data['icon'] ?: 'clapperboard';
         $data['sort_order'] = (int) ($data['sort_order'] ?? 0);
         $data['is_active'] = $request->boolean('is_active');
         return $data;

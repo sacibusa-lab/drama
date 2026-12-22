@@ -274,7 +274,7 @@ class DatabaseSeeder extends Seeder
         $cats = $this->data('categories.json');
         $catIdByName = [];
         foreach ($cats as $c) {
-            $c['created_at'] = $now; $c['updated_at'] = $now;
+            $c['created_at'] = $c['created_at'] ?? $now; $c['updated_at'] = $c['updated_at'] ?? $now;
             DB::table('categories')->updateOrInsert(['id' => $c['id']], $c);
             $catIdByName[$c['name']] = $c['id'];
         }
