@@ -10,8 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('build/assets/app-Da3ahB-Z.css') }}">
-    <script type="module" src="{{ asset('build/assets/app-BU7KBG8K.js') }}"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style id="dramereel-dynamic-theme">
         :root, .dark {
             --accent-primary: {{ setting('primary_color', '#e11d48') }};

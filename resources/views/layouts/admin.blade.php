@@ -12,8 +12,7 @@
     <script>
         (() => { const mode = localStorage.getItem('theme') || 'light'; const isDark = mode === 'dark'; document.documentElement.classList.toggle('dark', isDark); document.documentElement.style.backgroundColor = isDark ? '#09090b' : '#ffffff'; document.documentElement.style.color = isDark ? '#fafafa' : '#09090b'; })();
     </script>
-    <link rel="stylesheet" href="{{ asset('build/assets/app-Da3ahB-Z.css') }}">
-    <script type="module" src="{{ asset('build/assets/app-BU7KBG8K.js') }}"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         @php echo file_get_contents(resource_path('views/layouts/partials/admin-style.css')); @endphp
     </style>
