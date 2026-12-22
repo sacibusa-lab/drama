@@ -426,7 +426,7 @@ class PaymentController extends Controller
         }
         if ($provider = $request->query('provider')) $query->where('gateway', $provider);
         if ($status = $request->query('status')) $query->where('status', $status);
-        $orders = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
+        $orders = $query->orderByDesc('created_at')->paginate(20)->withQueryString();
         $providers = Transaction::whereNotNull('gateway')->distinct()->orderBy('gateway')->pluck('gateway');
         $coinCodes = CoinPackage::pluck('code', 'id');
         $membershipCodes = MembershipPackage::pluck('code', 'id');
