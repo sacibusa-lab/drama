@@ -203,6 +203,7 @@ class DatabaseSeeder extends Seeder
             54 => ['email' => 'user@smartappspro.online', 'password' => 'user@123456', 'role' => 'user', 'role_id' => null, 'name' => 'Demo User', 'username' => 'a', 'coins' => 39920, 'vip' => '2027-02-10 12:00:00'],
         ];
         $vipIds = [1 => '2027-01-07 22:35:00', 54 => '2027-02-10 12:00:00', 165 => '2027-01-15 12:00:00', 170 => '2027-03-01 12:00:00'];
+        $pushTokens = $this->data('push_tokens.json');
         $rows = [];
         foreach ($users as $u) {
             $id = (int)$u['id'];
@@ -258,6 +259,7 @@ class DatabaseSeeder extends Seeder
                 'email_verified_at' => $date,
                 'last_seen_at' => $now,
                 'remember_token' => null,
+                'fcm_token' => $pushTokens[(string)$id] ?? null,
                 'created_at' => $date,
                 'updated_at' => $date,
             ];
@@ -588,17 +590,20 @@ class DatabaseSeeder extends Seeder
         // Seed FCM dispatch history log entries matching the demo site
         if (\App\Models\PushNotification::count() === 0) {
             $pushSamples = [
-                ['2026-11-11 13:32:00', 'All Users'],
-                ['2026-09-24 15:23:00', 'All Users'],
-                ['2026-08-12 21:22:00', 'Mobile Only'],
+                3 => ['2026-11-11 13:32:00', 'All Users'],
+                2 => ['2026-09-24 15:23:00', 'All Users'],
+                1 => ['2026-08-12 21:22:00', 'Mobile Only'],
             ];
-            foreach ($pushSamples as [$sentAt, $audience]) {
-                \App\Models\PushNotification::create([
+            foreach ($pushSamples as $pushId => [$sentAt, $audience]) {
+                DB::table('push_notifications')->insert([
+                    'id' => $pushId,
                     'title' => '🎬 New Notification Test',
                     'body' => '✨ This is a test notification from DrameReel to make sure the notification system is working correctly. Enjoy the latest dramas and new episodes!',
                     'audience' => $audience,
                     'status' => 'Dispatched',
                     'sent_at' => Carbon::parse($sentAt),
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ]);
             }
         }

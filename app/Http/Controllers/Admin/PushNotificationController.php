@@ -12,7 +12,13 @@ class PushNotificationController extends Controller
     public function index(Request $request)
     {
         $notifications = PushNotification::with('user')->orderByDesc('sent_at')->orderByDesc('id')->paginate(10);
-        $users = User::orderBy('name')->get(['id', 'name', 'email', 'uid']);
+        $users = User::orderBy('name')->get(['id', 'name', 'email', 'fcm_token'])
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => mask_email($u->email),
+                'fcm_token' => $u->fcm_token,
+            ])->values()->all();
         $smart = [
             'new_episode' => (bool) setting('smart_notif_new_episodes', '1'),
             'continue_watching' => (bool) setting('smart_notif_continue_watching', '1'),
@@ -24,20 +30,21 @@ class PushNotificationController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'target_type' => ['required', 'in:all,web,mobile,specific'],
+            'target_type' => ['required', 'in:all,web,mobile,specific_user,specific'],
             'target_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'title' => ['required', 'string', 'max:200'],
             'message' => ['required', 'string', 'max:3000'],
             'image_url' => ['nullable', 'url', 'max:2000'],
             'action_url' => ['nullable', 'url', 'max:2000'],
         ]);
-        if ($data['target_type'] === 'specific' && empty($data['target_user_id'])) {
+        $isSpecific = in_array($data['target_type'], ['specific_user', 'specific'], true);
+        if ($isSpecific && empty($data['target_user_id'])) {
             return back()->withInput()->with('error', 'Please select a user recipient for specific device targeting.');
         }
         $audience = match ($data['target_type']) {
             'web' => 'Web Only',
             'mobile' => 'Mobile Only',
-            'specific' => 'Specific User',
+            'specific_user', 'specific' => 'Specific User',
             default => 'All Users',
         };
         $notification = PushNotification::create([
@@ -46,7 +53,7 @@ class PushNotificationController extends Controller
             'image_url' => $data['image_url'] ?? null,
             'action_url' => $data['action_url'] ?? null,
             'audience' => $audience,
-            'user_id' => $data['target_type'] === 'specific' ? (int) $data['target_user_id'] : null,
+            'user_id' => $isSpecific ? (int) $data['target_user_id'] : null,
             'status' => 'Dispatched',
             'sent_at' => now(),
         ]);
