@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,7 +165,12 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
     setState(() => _busy = true);
     try {
       final rewardedAds = ref.read(rewardedAdServiceProvider);
-      final loaded = await rewardedAds.load(adUnitId);
+      final userId = ref.read(authControllerProvider).user?.id;
+      final loaded = await rewardedAds.load(
+        adUnitId,
+        userId: userId?.toString(),
+        customData: jsonEncode({'episode_id': episode.id}),
+      );
       if (!mounted) return;
       if (!loaded) {
         _snack('No ad is available right now. Please try again shortly.');

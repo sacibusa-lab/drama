@@ -18,11 +18,15 @@ class _FakeRewardedAds implements RewardedAdService {
   final RewardOutcome outcome;
   final void Function()? onEarned;
   final List<String> loadedUnits = [];
+  String? lastUserId;
+  String? lastCustomData;
   int shown = 0;
 
   @override
-  Future<bool> load(String adUnitId) async {
+  Future<bool> load(String adUnitId, {String? userId, String? customData}) async {
     loadedUnits.add(adUnitId);
+    lastUserId = userId;
+    lastCustomData = customData;
     return loadResult;
   }
 
@@ -155,6 +159,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ads.loadedUnits, ['ca-app-pub-test/rewarded']);
+    expect(ads.lastUserId, '54');
+    expect(ads.lastCustomData, '{"episode_id":101}');
     expect(ads.shown, 1);
     expect(api.fetchEpisodeCalls, greaterThanOrEqualTo(1));
     expect(find.text('Paid Show · EP 1'), findsOneWidget);

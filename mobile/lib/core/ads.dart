@@ -12,7 +12,7 @@ class RewardOutcome {
 }
 
 abstract class RewardedAdService {
-  Future<bool> load(String adUnitId);
+  Future<bool> load(String adUnitId, {String? userId, String? customData});
 
   Future<RewardOutcome> show();
 }
@@ -21,15 +21,26 @@ class GoogleRewardedAdService implements RewardedAdService {
   RewardedAd? _ad;
 
   @override
-  Future<bool> load(String adUnitId) async {
+  Future<bool> load(String adUnitId, {String? userId, String? customData}) async {
     try {
       final completer = Completer<bool>();
       RewardedAd.load(
         adUnitId: adUnitId,
         request: const AdRequest(),
         rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (ad) {
+          onAdLoaded: (ad) async {
             _ad = ad;
+            // Server-side verification options make AdMob send user_id + custom_data
+            // to the SSV callback, which is what actually grants the unlock.
+            if (userId != null && userId.isNotEmpty) {
+              try {
+                await ad.setServerSideOptions(
+                  ServerSideVerificationOptions(userId: userId, customData: customData),
+                );
+              } catch (error) {
+                debugPrint('Rewarded ad SSV options failed: $error');
+              }
+            }
             if (!completer.isCompleted) completer.complete(true);
           },
           onAdFailedToLoad: (error) {

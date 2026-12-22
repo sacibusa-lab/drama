@@ -22,11 +22,20 @@ App bootstrap: branding, support/social links, store links, update policy, featu
   "legal": { "privacy_policy", "terms_of_service", "rate_us_link" },
   "update": { "platform", "version_code", "force_update", "update_link" },
   "features": { "cast_enabled", "ads_enabled", "ad_provider", "ad_type" },
-  "auth": { "google", "apple", "phone", "email_verification_skip", "username_prefix" },
+  "auth": { "google", "google_client_id", "apple", "phone", "email_verification_skip", "username_prefix" },
+  "push": { "enabled", "firebase": { "apiKey", "projectId", "storageBucket", "messagingSenderId", "appId" } },
   "rewards": { "welcome_bonus_coins", "episode_unlock_cost", "daily_ad_unlock_limit", "invite_inviter_coins", "invite_invitee_coins" },
   "ads": { "admob_*", "applovin_*", "unity_*", "ironsource_*", "vast_*", "mediation_mode", "mediation_weights" }
 } }
 ```
+
+`update.version_code` / `update.force_update` drive the "update required" gate (compare against the installed app version) and
+`app.maintenance_mode` short-circuits the app to a maintenance screen. `auth.google_client_id` is the
+OAuth web client id the app must pass as `serverClientId` to Google Sign-In so the returned `id_token` can be
+posted to `/auth/google`. `push.enabled` turns true once the four Firebase web settings
+(`firebase_web_api_key`, `firebase_project_id`, `firebase_web_app_id`, `firebase_web_messaging_sender_id`) are saved in
+Admin → Settings → Push Notifications; `push.firebase.*` matches the Firebase client options so `firebase_core` can be
+initialised at runtime without `google-services.json`.
 
 ### GET /home
 `{ featured[], trending[], latest[], continue_watching[], categories[] }` — *continue_watching* is filled when authenticated (`series`, `episode_id`, `episode_number`, `progress_ms`, `duration_ms`, `watched_at`).
@@ -76,7 +85,17 @@ User object: `id, uid, name, username, email, phone, avatar, coins, bonus_coins,
 
 - `POST /episodes/{episode}/start` — analytics start event (`episode_starts`).
 - `POST /episodes/{episode}/progress` — body `progress_ms, duration_ms?` → upserts watch history / continue watching.
-- `POST /episodes/{episode}/unlock` — body `method: coins|ad` → deducts `episode_price` (or `episode_unlock_cost`) coins, or uses a rewarded-ad unlock (limited by `daily_ad_unlock_limit` per day, typically granted by the AdMob SSV callback `GET|POST /ads/admob/ssv`). Returns the unlocked episode (`video_url` filled) + new `coins`.
+- `POST /episodes/{episode}/unlock` — body `method: coins|ad`.
+  - `coins` deducts `episode_price` (or `episode_unlock_cost`) coins and returns the unlocked episode (`video_url` filled) + new `coins`.
+  - `ad` does **not** unlock by itself: the client shows a rewarded ad and the unlock is granted by the AdMob SSV callback
+    `GET|POST /ads/admob/ssv?…&signature=…` (ECDSA-SHA256 verified against Google's public keys, honours `daily_ad_unlock_limit`).
+    Calling `unlock` with `method: ad` returns `422` (`"Rewarded unlocks are granted by the ad network. Watch the rewarded ad to unlock this episode."`);
+    the client instead shows the rewarded ad with `user_id` + `custom_data={"episode_id":N}` as server-side verification
+    options and then polls `GET /episodes/{episode}` until `is_locked` flips to false. The callback expects
+    `key_id`, `signature` (ECDSA-SHA256 over the query string before `&signature=`), `user_id` and
+    `custom_data={"episode_id":N}`, and honours `rewards.daily_ad_unlock_limit` (0 = unlimited).
+    Locally, disable signature checks with `ADMOB_SSV_VERIFY=false` and simulate:
+    `GET /api/v1/ads/admob/ssv?user_id=<id>&custom_data={"episode_id":<id>}&signature=x`.
 - `POST /episodes/{episode}/report` — body `reason, details?`.
 
 ## 4. Library (protected)
@@ -97,6 +116,13 @@ User object: `id, uid, name, username, email, phone, avatar, coins, bonus_coins,
   - web gateways: `payment_url` (open in a WebView/browser; the webhook marks the order paid).
   After a store purchase completes, call `POST /payments/google-play/verify` (`purchase_token`, `transaction_id`) or
   `POST /payments/app-store/verify` (`receipt`/`signedPayload`, `transaction_id`) — the transaction is marked paid and coins/VIP are credited.
+  Both endpoints verify the receipt with the store before crediting:
+  `google_play` uses the Play Developer API (service-account JSON in setting `google_play_service_account_json`,
+  package name in `android_package_name`, `purchaseState` must be `0`), `app_store` posts to Apple's `verifyReceipt`
+  (shared secret in `app_store_shared_secret`, sandbox fallback via status `21007`). An unverifiable receipt returns `422`
+  and the transaction stays `pending`. When those settings are empty the endpoints fall back to trusting the posted
+  token (the fallback is written to the activity log) so local/staging builds keep working — configure them before
+  opening the store listings.
 - `GET /rewards` → `{ coins, checked_in_today, streak, next_day, next_reward, schedule[], tasks[], referral_code, invite_inviter_coins, invite_invitee_coins, friends_joined }` (send `platform=android|ios`).
 - `POST /rewards/checkin` → daily streak reward (`status, message, data { day, coins, balance }`).
 - `POST /rewards/tasks/{task}/complete` → daily task reward.
@@ -115,16 +141,22 @@ In-app purchases use the `POST /checkout` → store billing → `POST /payments/
 
 ---
 
-## Flutter app (next step)
+## Flutter app
 
-The app lives in `mobile/` (Flutter 3, Android + iOS from one codebase) and consumes the endpoints above:
+The app lives in `mobile/` (Flutter 3.50, Android + iOS from one codebase) and consumes the endpoints above:
 
-1. `core/` — Dio client with `Authorization: Bearer` interceptor, `AppConfig` bootstrap from `/app/config`, theme from `app.primary_color`.
-2. `features/auth` — login/register/social/forgot password.
-3. `features/home` — featured/trending/latest rows + continue watching.
-4. `features/catalog` — categories, search, series detail with episode grid (locked/unlocked).
-5. `features/player` — video player (signed `/video-stream` URLs), progress reporting every ~10 s, rewarded-ad unlock.
-6. `features/wallet` — coins, VIP packages, transactions.
-7. `features/rewards` — daily check-in, tasks, invite/referral.
-8. `features/library` — my list, history.
-9. `features/profile` — profile edit, notifications, devices/FCM, settings, legal pages.
+- `core/` — Dio client with `Authorization: Bearer` interceptor and 401 handling, `AppConfig` bootstrap from `/app/config`,
+  theme from `app.primary_color`/`primary_color_to`, `ConfigGate` (maintenance screen + force-update via `package_info_plus`),
+  `RewardedAdService` (`google_mobile_ads`, SSV-backed unlock polling), `PushService`/`PushRegistrar` (`firebase_messaging`),
+  `SocialAuthService` (`google_sign_in`, `sign_in_with_apple`), `BillingService` (`in_app_purchase`).
+- `features/auth` — login (email/phone + Google/Apple), register, forgot/reset password, edit profile.
+- `features/home` — featured/trending/latest rows + continue watching.
+- `features/catalog` — categories, search, series detail with episode grid (coin unlock, rewarded-ad unlock).
+- `features/player` — `video_player` with signed stream URLs, progress reporting every ~10 s.
+- `features/wallet` — coin packs, VIP plans, transactions, store purchase flow then `/payments/*/verify`.
+- `features/rewards` — daily check-in, tasks, invite/referral code sharing.
+- `features/library` — my list, history.
+- `features/profile` — profile edit, notifications, wallet/rewards shortcuts, legal links, logout.
+
+Build/run: `cd mobile && flutter pub get && flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1`
+(see `mobile/README.md`, and `MOBILE_RELEASE.md` for signing, Firebase, AdMob and store setup).
