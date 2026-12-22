@@ -7,6 +7,7 @@ import '../../core/auth_controller.dart';
 import '../../core/theme.dart';
 import '../../services/api_service.dart';
 import '../notifications/notifications_screen.dart';
+import 'edit_profile_screen.dart';
 import '../rewards/rewards_screen.dart';
 import '../wallet/wallet_screen.dart';
 
@@ -64,7 +65,19 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('edit_profile_button'),
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
+              if (saved == true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated successfully.')));
+              }
+            },
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Edit profile'),
+          ),
+          const SizedBox(height: 14),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),

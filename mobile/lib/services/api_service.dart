@@ -67,6 +67,26 @@ class ApiService {
     return _authResult(response);
   }
 
+  Future<AuthResult> socialLogin({required String provider, String? email, String? idToken, String? name, String? phone}) async {
+    final path = switch (provider) {
+      'apple' => '/auth/apple',
+      'phone' => '/auth/phone',
+      _ => '/auth/google',
+    };
+    final response = await client.post(path, data: {
+      'email': ?email,
+      'name': ?name,
+      'phone': ?phone,
+      (provider == 'apple' ? 'identityToken' : 'id_token'): ?idToken,
+    });
+    return _authResult(response);
+  }
+
+  Future<void> forgotPassword(String email) => client.post('/auth/forgot-password', data: {'email': email.trim()});
+
+  Future<void> resetPassword({required String email, required String code, required String password}) =>
+      client.post('/auth/reset-password', data: {'email': email.trim(), 'code': code.trim(), 'password': password});
+
   Future<AppUser> me() async {
     final response = await client.get('/auth/me');
     return AppUser.fromJson(Map<String, dynamic>.from(response['user'] as Map));

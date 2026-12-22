@@ -62,6 +62,7 @@ class AppConfigController extends Controller
                 'phone' => setting_enabled('phone_login_enabled'),
                 'email_verification_skip' => setting_enabled('mobile_allow_email_verification_skip'),
                 'username_prefix' => setting('username_prefix', 'Drama'),
+                'google_client_id' => setting('google_client_id', ''),
             ],
             'push' => [
                 'enabled' => $this->pushConfigured(),

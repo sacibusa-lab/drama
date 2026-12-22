@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth_controller.dart';
+import '../../core/social_auth.dart';
+import '../../services/api_service.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -16,6 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscure = true;
+  bool _socialBusy = false;
 
   @override
   void dispose() {
@@ -30,9 +34,51 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref.read(authControllerProvider.notifier).login(_emailController.text, _passwordController.text);
   }
 
+  Future<void> _openForgotPassword() async {
+    final reset = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
+    if (reset == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your password has been reset. Please sign in again.')),
+      );
+    }
+  }
+
+  Future<void> _social(String provider) async {
+    if (_socialBusy) return;
+    setState(() => _socialBusy = true);
+    try {
+      final config = ref.read(appConfigProvider).maybeWhen(data: (value) => value, orElse: () => null);
+      final service = ref.read(socialAuthServiceProvider);
+      final credential = provider == 'apple'
+          ? await service.signInWithApple()
+          : await service.signInWithGoogle(serverClientId: config?.googleClientId);
+      if (credential == null || credential.isEmpty) {
+        _snack('Sign in was cancelled.');
+        return;
+      }
+      final ok = await ref.read(authControllerProvider.notifier).loginWithSocial(
+            provider: provider,
+            email: credential.email,
+            idToken: credential.idToken,
+            name: credential.name,
+          );
+      if (!ok) _snack(ref.read(authControllerProvider).error ?? 'Sign in failed. Please try again.');
+    } catch (error) {
+      _snack('Sign in was cancelled.');
+    } finally {
+      if (mounted) setState(() => _socialBusy = false);
+    }
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
+    final config = ref.watch(appConfigProvider).maybeWhen(data: (value) => value, orElse: () => null);
     final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
@@ -94,7 +140,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (value) => (value ?? '').isEmpty ? 'Please enter your password.' : null,
                   ),
-                  const SizedBox(height: 22),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      key: const Key('forgot_password_link'),
+                      onPressed: auth.loading ? null : _openForgotPassword,
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
                   FilledButton(
                     key: const Key('login_submit'),
                     onPressed: auth.loading ? null : _submit,
@@ -102,6 +155,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('Sign In'),
                   ),
+                  if (config != null && (config.googleEnabled || config.appleEnabled)) ...[
+                    const SizedBox(height: 18),
+                    Row(
+                      children: const [
+                        Expanded(child: Divider(color: Colors.white12)),
+                        Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or', style: TextStyle(fontSize: 12, color: Colors.white38))),
+                        Expanded(child: Divider(color: Colors.white12)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (config.googleEnabled) ...[
+                      OutlinedButton.icon(
+                        key: const Key('google_signin'),
+                        onPressed: auth.loading || _socialBusy ? null : () => _social('google'),
+                        icon: const Icon(Icons.g_mobiledata, size: 22),
+                        label: const Text('Continue with Google'),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (config.appleEnabled)
+                      OutlinedButton.icon(
+                        key: const Key('apple_signin'),
+                        onPressed: auth.loading || _socialBusy ? null : () => _social('apple'),
+                        icon: const Icon(Icons.apple),
+                        label: const Text('Continue with Apple'),
+                      ),
+                  ],
                   const SizedBox(height: 12),
                   TextButton(
                     onPressed: auth.loading ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),

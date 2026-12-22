@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:viralstories/core/api_client.dart';
+import 'package:viralstories/core/app_config.dart';
 import 'package:viralstories/core/auth_controller.dart';
 import 'package:viralstories/features/auth/login_screen.dart';
 import 'package:viralstories/models/user.dart';
@@ -12,6 +13,15 @@ class _FakeApiService extends ApiService {
   _FakeApiService() : super(ApiClient(baseUrl: 'http://localhost/api/v1'));
 
   int loginCalls = 0;
+
+  @override
+  Future<AppConfig> fetchConfig({String? platform}) async {
+    return AppConfig.fromJson({
+      'app': {'name': 'ViralStories AI'},
+      'auth': {'google': false, 'apple': false, 'phone': false},
+      'update': {'platform': 'android', 'version_code': '1', 'force_update': false},
+    });
+  }
 
   @override
   Future<AuthResult> login({required String email, required String password, String? deviceName}) async {

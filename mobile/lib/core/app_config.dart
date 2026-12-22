@@ -18,6 +18,7 @@ class AppConfig {
     required this.googleEnabled,
     required this.appleEnabled,
     required this.phoneEnabled,
+    required this.googleClientId,
     required this.welcomeBonusCoins,
     required this.unlockCost,
     required this.dailyAdUnlockLimit,
@@ -47,6 +48,7 @@ class AppConfig {
   final bool googleEnabled;
   final bool appleEnabled;
   final bool phoneEnabled;
+  final String googleClientId;
   final int welcomeBonusCoins;
   final int unlockCost;
   final int dailyAdUnlockLimit;
@@ -92,6 +94,7 @@ class AppConfig {
       googleEnabled: auth['google'] == true,
       appleEnabled: auth['apple'] == true,
       phoneEnabled: auth['phone'] == true,
+      googleClientId: auth['google_client_id'] as String? ?? '',
       welcomeBonusCoins: (rewards['welcome_bonus_coins'] as num?)?.toInt() ?? 10,
       unlockCost: (rewards['episode_unlock_cost'] as num?)?.toInt() ?? 20,
       dailyAdUnlockLimit: (rewards['daily_ad_unlock_limit'] as num?)?.toInt() ?? 3,

@@ -102,6 +102,33 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  Future<bool> loginWithSocial({required String provider, String? email, String? idToken, String? name}) async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final result = await _api.socialLogin(provider: provider, email: email, idToken: idToken, name: name);
+      _client.token = result.token;
+      state = AuthState(user: result.user, token: result.token, restored: true);
+      await _persist(result.token, result.user);
+      return true;
+    } on ApiException catch (error) {
+      state = state.copyWith(loading: false, error: error.message);
+      return false;
+    }
+  }
+
+  Future<bool> updateProfile({String? name, String? email, String? phone}) async {
+    state = state.copyWith(loading: true, clearError: true);
+    try {
+      final updated = await _api.updateProfile(name: name, email: email, phone: phone);
+      state = state.copyWith(user: updated, loading: false);
+      if (state.token != null) await _persist(state.token!, updated);
+      return true;
+    } on ApiException catch (error) {
+      state = state.copyWith(loading: false, error: error.message);
+      return false;
+    }
+  }
+
   Future<void> refreshUser() async {
     if (!state.isAuthenticated) return;
     try {
