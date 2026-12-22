@@ -11,7 +11,7 @@ class PageController extends Controller
 {
     public function index()
     {
-        $pages = StaticPage::orderBy('id')->get();
+        $pages = StaticPage::orderBy('title')->get();
         return view('admin.pages', compact('pages'));
     }
 
@@ -59,9 +59,9 @@ class PageController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'slug' => ['nullable', 'string', 'max:180'],
-            'content' => ['nullable', 'string'],
+            'content' => ['required', 'string'],
             'is_active' => ['nullable'],
-            'show_in_footer' => ['nullable'],
+            'in_footer' => ['nullable'],
         ]);
         if (empty($data['slug'])) $data['slug'] = Str::slug($data['title']);
         $data['slug'] = Str::slug($data['slug']);
@@ -70,7 +70,7 @@ class PageController extends Controller
             $data['slug'] = $base . '-' . $i++;
         }
         $data['is_active'] = $request->boolean('is_active');
-        $data['show_in_footer'] = $request->boolean('show_in_footer');
+        $data['show_in_footer'] = $request->boolean('in_footer') || $request->boolean('show_in_footer');
         return $data;
     }
 }
