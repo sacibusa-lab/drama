@@ -84,6 +84,22 @@ if (!function_exists('num')) {
     }
 }
 
+if (!function_exists('mask_ip')) {
+    function mask_ip(?string $ip): string
+    {
+        if (!$ip) return '—';
+        if (str_contains($ip, ':')) {
+            $parts = explode(':', $ip);
+            return array_shift($parts) . ':••••';
+        }
+        $parts = explode('.', $ip);
+        if (count($parts) === 4) {
+            return $parts[0] . '.' . $parts[1] . '.•••.•••';
+        }
+        return $ip;
+    }
+}
+
 if (!function_exists('mask_email')) {
     function mask_email(?string $email): string
     {

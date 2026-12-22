@@ -1,29 +1,86 @@
 @extends('layouts.admin')
 @section('title', 'Activity Logs - ' . $appName)
 @section('content')
+<nav class="flex flex-wrap items-center gap-1 sm:gap-2 text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mb-4 sm:mb-6 break-words">
+    <a href="{{ url('/dashboard') }}" class="hover:text-zinc-950 dark:hover:text-zinc-50 flex items-center gap-1 shrink-0">
+        <i data-lucide="home" class="w-3 h-3 sm:w-3.5 sm:h-3.5"></i>
+        <span class="hidden sm:inline">Home</span>
+    </a>
+    <i data-lucide="chevron-right" class="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-300 dark:text-zinc-600 shrink-0"></i>
+    <span class="text-slate-900 dark:text-zinc-100 font-semibold max-w-[140px] sm:max-w-none truncate sm:whitespace-normal align-baseline">
+        <span class="sm:hidden">Activity Logs</span>
+        <span class="hidden sm:inline">Activity Logs</span>
+    </span>
+</nav>
+
 <div class="space-y-6">
-    <div><div class="text-xs text-slate-500 mb-1">Home / Activity Logs</div><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">Activity Logs</h1><p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Complete system event logs tracking IP addresses, user agents, logins, and data modifications.</p></div>
-    <form method="GET" action="{{ url('/activity-logs') }}" class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 flex flex-wrap items-end gap-3">
-        <div class="flex-1 min-w-[200px]"><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Search</label><input type="text" name="search" value="{{ request('search') }}" placeholder="Search logs..." class="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"></div>
-        <div class="w-44"><label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Event</label><select name="event" class="w-full px-3.5 py-2 bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-sm"><option value="all">All Events</option>@foreach($events as $ev)<option value="{{ $ev }}" @selected(request('event') === $ev)>{{ ucfirst($ev) }}</option>@endforeach</select></div>
-        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Filter Logs</button>
-    </form>
-    <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
-        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="border-b border-zinc-200 dark:border-zinc-800 text-slate-400 uppercase text-[10px] font-semibold"><tr><th class="py-3 px-4">User</th><th class="py-3 px-4">Event</th><th class="py-3 px-4">Description</th><th class="py-3 px-4">IP Address</th><th class="py-3 px-4">User Agent</th><th class="py-3 px-4">Timestamp</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-zinc-800/60">
-            @forelse($logs as $log)
-            <tr class="hover:bg-slate-50 dark:hover:bg-zinc-900/40">
-                <td class="py-3 px-4 font-semibold text-slate-800 dark:text-zinc-200">{{ $log->user_name }}</td>
-                <td class="py-3 px-4"><span class="inline-flex rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[10px] font-semibold">{{ $log->event }}</span></td>
-                <td class="py-3 px-4 text-slate-600 dark:text-zinc-300 max-w-[320px] truncate">{{ $log->description }}</td>
-                <td class="py-3 px-4 font-mono text-[11px] text-slate-500">{{ $log->ip_address }}</td>
-                <td class="py-3 px-4 text-slate-500 max-w-[200px] truncate" title="{{ $log->user_agent }}">{{ $log->user_agent }}</td>
-                <td class="py-3 px-4 text-slate-500 whitespace-nowrap">{{ $log->created_at->format('Y-m-d H:i:s') }}</td>
-            </tr>
-            @empty
-            <tr><td colspan="6" class="py-10 text-center text-slate-500">No activity logs found.</td></tr>
-            @endforelse
-        </tbody></table></div>
-        @if($logs->hasPages())<div class="px-4 py-4 border-t border-zinc-200 dark:border-zinc-800">{{ $logs->links() }}</div>@endif
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">Audit & Activity Logs</h1>
+            <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">Complete system event logs tracking IP addresses, user agents, logins, and data modifications.</p>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden text-zinc-950 dark:text-zinc-50 p-4">
+        <div class="p-6">
+            <form method="GET" action="{{ url('/activity-logs') }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Search logs description, IP, event..." class="px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-slate-900 dark:text-zinc-100" />
+                <select name="event" class="px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-slate-900 dark:text-zinc-100">
+                    <option value="">All Events</option>
+                    @foreach(['login' => 'Login', 'logout' => 'Logout', 'create' => 'Create', 'update' => 'Update', 'delete' => 'Delete'] as $value => $label)
+                        <option value="{{ $value }}" {{ request('event') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="py-2 px-3 text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-colors flex items-center justify-center gap-1.5">
+                    <i data-lucide="filter" class="w-3.5 h-3.5"></i> Filter Logs
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Logs Table -->
+    <div class="w-full overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900 shadow-2xs">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead class="bg-slate-50 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+                <tr>
+                    <th class="px-4 py-3.5">User</th>
+                    <th class="px-4 py-3.5">Event</th>
+                    <th class="px-4 py-3.5">Description</th>
+                    <th class="px-4 py-3.5">IP Address</th>
+                    <th class="px-4 py-3.5">User Agent</th>
+                    <th class="px-4 py-3.5">Timestamp</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
+                @forelse($logs as $log)
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors">
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <img src="{{ asset('images/default-avatar.jpg') }}" class="w-6 h-6 rounded-full object-cover" />
+                                <span class="font-semibold text-slate-900 dark:text-zinc-100">{{ $log->user_name ?: 'System' }}</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 font-mono">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {{ $log->event === 'login' ? 'bg-emerald-950/60 text-emerald-400' : ($log->event === 'delete' ? 'bg-rose-950/60 text-rose-400' : 'bg-indigo-950/60 text-indigo-400') }}"> {{ $log->event }} </span>
+                        </td>
+                        <td class="px-4 py-3 font-medium text-slate-900 dark:text-zinc-100">{{ $log->description }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-500">{{ mask_ip($log->ip_address) }}</td>
+                        <td class="px-4 py-3 text-slate-400 truncate max-w-xs" title="{{ $log->user_agent }}">{{ $log->user_agent }}</td>
+                        <td class="px-4 py-3 text-slate-500 text-[11px] whitespace-nowrap">{{ $log->created_at?->format('Y-m-d H:i:s') }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">No activity logs found.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4">
+        {{ $logs->links() }}
     </div>
 </div>
 @endsection
