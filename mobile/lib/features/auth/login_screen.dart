@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/auth_controller.dart';
+import '../../core/api_client.dart';
+import '../../core/api_service.dart';
 import '../../core/social_auth.dart';
-import '../../services/api_service.dart';
-import 'forgot_password_screen.dart';
-import 'register_screen.dart';
+import '../../core/state.dart';
+import '../../widgets/ui.dart';
+import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -15,184 +17,243 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _obscure = true;
-  bool _socialBusy = false;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    await ref.read(authControllerProvider.notifier).login(_emailController.text, _passwordController.text);
-  }
-
-  Future<void> _openForgotPassword() async {
-    final reset = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()));
-    if (reset == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your password has been reset. Please sign in again.')),
-      );
+  Future<void> _submit(String Function(String, {Map<String, String>? args}) t) async {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = t('field_required'));
+      return;
     }
-  }
-
-  Future<void> _social(String provider) async {
-    if (_socialBusy) return;
-    setState(() => _socialBusy = true);
-    try {
-      final config = ref.read(appConfigProvider).maybeWhen(data: (value) => value, orElse: () => null);
-      final service = ref.read(socialAuthServiceProvider);
-      final credential = provider == 'apple'
-          ? await service.signInWithApple()
-          : await service.signInWithGoogle(serverClientId: config?.googleClientId);
-      if (credential == null || credential.isEmpty) {
-        _snack('Sign in was cancelled.');
-        return;
-      }
-      final ok = await ref.read(authControllerProvider.notifier).loginWithSocial(
-            provider: provider,
-            email: credential.email,
-            idToken: credential.idToken,
-            name: credential.name,
-          );
-      if (!ok) _snack(ref.read(authControllerProvider).error ?? 'Sign in failed. Please try again.');
-    } catch (error) {
-      _snack('Sign in was cancelled.');
-    } finally {
-      if (mounted) setState(() => _socialBusy = false);
-    }
-  }
-
-  void _snack(String message) {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await ref.read(sessionProvider.notifier).login(_email.text, _password.text);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    setState(() => _busy = false);
+    if (result is AuthResult) {
+      context.go('/home');
+    } else if (result is TwoFactorChallenge) {
+      context.push('/two-factor?token=${Uri.encodeComponent(result.challengeToken)}');
+    } else {
+      setState(() => _error = ref.read(sessionProvider).error);
+    }
+  }
+
+  Future<void> _google(String Function(String, {Map<String, String>? args}) t) async {
+    final settings = ref.read(settingsProvider).value;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final credential = await ref.read(socialAuthServiceProvider).signInWithGoogle(serverClientId: settings?.googleClientId);
+      if (credential == null || credential.idToken == null || credential.idToken!.isEmpty) {
+        throw ApiException(t('google_sign_in_failed'));
+      }
+      final ok = await ref.read(sessionProvider.notifier).googleLogin(credential.idToken!);
+      if (!mounted) return;
+      if (ok) {
+        context.go('/home');
+      } else {
+        setState(() => _error = ref.read(sessionProvider).error);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error is ApiException ? error.message : t('google_sign_in_failed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authControllerProvider);
-    final config = ref.watch(appConfigProvider).maybeWhen(data: (value) => value, orElse: () => null);
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(Icons.play_circle_fill_rounded, size: 64, color: theme.colorScheme.primary),
-                  const SizedBox(height: 12),
-                  const Text('Welcome Back', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Sign in to keep watching your short dramas.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Colors.white60),
-                  ),
-                  const SizedBox(height: 28),
-                  if (auth.error != null)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(auth.error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
-                    ),
-                  TextFormField(
-                    key: const Key('login_email'),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                    validator: (value) {
-                      final email = (value ?? '').trim();
-                      if (email.isEmpty) return 'Please enter your email address.';
-                      if (!email.contains('@')) return 'Please enter a valid email address.';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    key: const Key('login_password'),
-                    controller: _passwordController,
-                    obscureText: _obscure,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
-                    ),
-                    validator: (value) => (value ?? '').isEmpty ? 'Please enter your password.' : null,
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      key: const Key('forgot_password_link'),
-                      onPressed: auth.loading ? null : _openForgotPassword,
-                      child: const Text('Forgot password?'),
-                    ),
-                  ),
-                  FilledButton(
-                    key: const Key('login_submit'),
-                    onPressed: auth.loading ? null : _submit,
-                    child: auth.loading
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Sign In'),
-                  ),
-                  if (config != null && (config.googleEnabled || config.appleEnabled)) ...[
-                    const SizedBox(height: 18),
-                    Row(
-                      children: const [
-                        Expanded(child: Divider(color: Colors.white12)),
-                        Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or', style: TextStyle(fontSize: 12, color: Colors.white38))),
-                        Expanded(child: Divider(color: Colors.white12)),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    if (config.googleEnabled) ...[
-                      OutlinedButton.icon(
-                        key: const Key('google_signin'),
-                        onPressed: auth.loading || _socialBusy ? null : () => _social('google'),
-                        icon: const Icon(Icons.g_mobiledata, size: 22),
-                        label: const Text('Continue with Google'),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    if (config.appleEnabled)
-                      OutlinedButton.icon(
-                        key: const Key('apple_signin'),
-                        onPressed: auth.loading || _socialBusy ? null : () => _social('apple'),
-                        icon: const Icon(Icons.apple),
-                        label: const Text('Continue with Apple'),
-                      ),
-                  ],
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: auth.loading ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                    child: const Text("Don't have an account? Create one"),
-                  ),
-                ],
-              ),
+    final t = ref.watch(l10nProvider).t;
+    final settings = ref.watch(settingsProvider).value;
+    final session = ref.watch(sessionProvider);
+    final busy = _busy || session.loading;
+
+    return AuthScaffold(
+      title: t('auth_welcome_back'),
+      subtitle: t('auth_login_sub'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuthTextField(controller: _email, label: t('email'), keyboardType: TextInputType.emailAddress, prefixIcon: Icons.mail_outline_rounded),
+          const SizedBox(height: 12),
+          AuthTextField(
+            controller: _password,
+            label: t('app_password'),
+            obscure: _obscure,
+            prefixIcon: Icons.lock_outline_rounded,
+            suffix: IconButton(
+              icon: Icon(_obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
-        ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: () => showForgotPasswordSheet(context, ref), child: Text(t('auth_forgot_password'), style: const TextStyle(fontSize: 13))),
+          ),
+          if (_error != null) ...[
+            Text(_error!, style: const TextStyle(color: Color(0xFFF87171), fontSize: 12.5)),
+            const SizedBox(height: 8),
+          ],
+          FilledButton(
+            onPressed: busy ? null : () => _submit(t),
+            child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(t('sign_in')),
+          ),
+          if (settings != null && settings.googleLoginEnabled) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Expanded(child: Divider()),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Text(t('auth_or'), style: const TextStyle(color: Color(0xFF7A7A8C), fontSize: 12))),
+                const Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => _google(t),
+              icon: Image.asset('assets/images/google_play.webp', width: 18, height: 18, errorBuilder: (_, _, _) => const Icon(Icons.g_mobiledata_rounded)),
+              label: Text(t('sign_in_google')),
+            ),
+          ],
+          if (settings != null && settings.phoneLoginEnabled) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/phone-login'),
+              icon: const Icon(Icons.phone_iphone_rounded, size: 18),
+              label: Text(t('sign_in_phone')),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(t('auth_no_account_q'), style: const TextStyle(color: Color(0xFF9A9AAB), fontSize: 13)),
+              TextButton(onPressed: () => context.push('/register'), child: Text(t('auth_create_title'))),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton(
+              onPressed: () => context.go('/home'),
+              child: Text(t('skip_for_now'), style: const TextStyle(color: Color(0xFF9A9AAB))),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
+
+Future<void> showForgotPasswordSheet(BuildContext context, WidgetRef ref) async {
+  final t = ref.read(l10nProvider).t;
+  final email = TextEditingController();
+  final code = TextEditingController();
+  final password = TextEditingController();
+  var stage = 0;
+  var busy = false;
+  String? message;
+  String? error;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setLocal) {
+        Future<void> sendCode() async {
+          if (email.text.trim().isEmpty) return;
+          setLocal(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            await ref.read(apiServiceProvider).forgotPassword(email.text.trim());
+            setLocal(() {
+              stage = 1;
+              busy = false;
+              message = t('auth_forgot_sent');
+            });
+          } on ApiException catch (e) {
+            setLocal(() {
+              busy = false;
+              error = e.message;
+            });
+          }
+        }
+
+        Future<void> reset() async {
+          if (code.text.trim().isEmpty || password.text.length < 8) return;
+          setLocal(() {
+            busy = true;
+            error = null;
+          });
+          try {
+            await ref.read(apiServiceProvider).resetPassword(email: email.text.trim(), code: code.text.trim(), password: password.text);
+            if (context.mounted) Navigator.pop(context);
+            if (context.mounted) AppSnack.show(context, t('auth_reset_done'));
+          } on ApiException catch (e) {
+            setLocal(() {
+              busy = false;
+              error = e.message;
+            });
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).viewInsets.bottom + 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t('auth_forgot_title'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(stage == 0 ? t('auth_forgot_sub') : t('auth_reset_sub', args: {'email': email.text.trim()}), style: const TextStyle(color: Color(0xFF9A9AAB), fontSize: 13)),
+              const SizedBox(height: 16),
+              if (stage == 0) ...[
+                AuthTextField(controller: email, label: t('email'), keyboardType: TextInputType.emailAddress),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: busy ? null : sendCode,
+                  child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(t('send')),
+                ),
+              ] else ...[
+                AuthTextField(controller: code, label: t('verification_code'), keyboardType: TextInputType.number, maxLength: 6),
+                const SizedBox(height: 12),
+                AuthTextField(controller: password, label: t('auth_new_password'), obscure: true),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: busy ? null : reset,
+                  child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(t('auth_reset_button')),
+                ),
+              ],
+              if (error != null) ...[
+                const SizedBox(height: 10),
+                Text(error!, style: const TextStyle(color: Color(0xFFF87171), fontSize: 12.5)),
+              ],
+              if (message != null) ...[
+                const SizedBox(height: 10),
+                Text(message!, style: const TextStyle(color: Color(0xFF4ADE80), fontSize: 12.5)),
+              ],
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+

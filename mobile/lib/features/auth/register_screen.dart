@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/auth_controller.dart';
+import '../../core/state.dart';
+import 'auth_widgets.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -11,98 +13,104 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _referralController = TextEditingController();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  final _referral = TextEditingController();
+  bool _obscure = true;
+  bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _referralController.dispose();
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    _referral.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    final ok = await ref.read(authControllerProvider.notifier).register(
-          name: _nameController.text,
-          email: _emailController.text,
-          password: _passwordController.text,
-          referralCode: _referralController.text,
+  Future<void> _submit(String Function(String, {Map<String, String>? args}) t) async {
+    if (_name.text.trim().isEmpty || !_email.text.contains('@')) {
+      setState(() => _error = t('field_required'));
+      return;
+    }
+    if (_password.text.length < 8) {
+      setState(() => _error = t('password_min', args: {'min': '8'}));
+      return;
+    }
+    if (_password.text != _confirm.text) {
+      setState(() => _error = t('password_mismatch'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await ref.read(sessionProvider.notifier).register(
+          name: _name.text.trim(),
+          email: _email.text.trim(),
+          password: _password.text,
+          referralCode: _referral.text.trim().isEmpty ? null : _referral.text.trim(),
         );
-    if (ok && mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      context.go('/home');
+    } else {
+      setState(() => _error = ref.read(sessionProvider).error);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authControllerProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (auth.error != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                    child: Text(auth.error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
-                  ),
-                TextFormField(
-                  controller: _nameController,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline)),
-                  validator: (value) => (value ?? '').trim().isEmpty ? 'Please enter your name.' : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                  validator: (value) {
-                    final email = (value ?? '').trim();
-                    if (email.isEmpty) return 'Please enter your email address.';
-                    if (!email.contains('@')) return 'Please enter a valid email address.';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Password (min. 6 characters)', prefixIcon: Icon(Icons.lock_outline)),
-                  validator: (value) => (value ?? '').length < 6 ? 'Password must be at least 6 characters.' : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _referralController,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _submit(),
-                  decoration: const InputDecoration(labelText: 'Referral code (optional)', prefixIcon: Icon(Icons.card_giftcard_outlined)),
-                ),
-                const SizedBox(height: 22),
-                FilledButton(
-                  onPressed: auth.loading ? null : _submit,
-                  child: auth.loading
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Create Account'),
-                ),
-              ],
+    final t = ref.watch(l10nProvider).t;
+    final busy = _busy || ref.watch(sessionProvider).loading;
+    return AuthScaffold(
+      title: t('auth_create_title'),
+      subtitle: t('auth_register_sub'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuthTextField(controller: _name, label: t('name'), prefixIcon: Icons.person_outline_rounded),
+          const SizedBox(height: 12),
+          AuthTextField(controller: _email, label: t('email'), keyboardType: TextInputType.emailAddress, prefixIcon: Icons.mail_outline_rounded),
+          const SizedBox(height: 12),
+          AuthTextField(
+            controller: _password,
+            label: t('app_password'),
+            obscure: _obscure,
+            prefixIcon: Icons.lock_outline_rounded,
+            suffix: IconButton(
+              icon: Icon(_obscure ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
-        ),
+          const SizedBox(height: 12),
+          AuthTextField(controller: _confirm, label: t('confirm_password'), obscure: _obscure, prefixIcon: Icons.lock_outline_rounded),
+          const SizedBox(height: 12),
+          AuthTextField(controller: _referral, label: '${t('referral_code')} (${t('optional')})', prefixIcon: Icons.card_giftcard_rounded),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: const TextStyle(color: Color(0xFFF87171), fontSize: 12.5)),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: busy ? null : () => _submit(t),
+            child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(t('auth_register_button')),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(t('auth_have_account_q'), style: const TextStyle(color: Color(0xFF9A9AAB), fontSize: 13)),
+              TextButton(onPressed: () => context.pushReplacement('/login'), child: Text(t('sign_in'))),
+            ],
+          ),
+        ],
       ),
     );
   }

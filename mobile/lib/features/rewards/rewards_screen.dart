@@ -1,226 +1,251 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/auth_controller.dart';
-import '../../models/rewards.dart';
-import '../../services/api_service.dart';
+import '../../core/ads.dart';
+import '../../core/api_client.dart';
+import '../../core/format.dart';
+import '../../core/models.dart';
+import '../../core/state.dart';
+import '../../widgets/ui.dart';
 
-class RewardsScreen extends ConsumerStatefulWidget {
+final rewardConfigProvider = FutureProvider<RewardConfig>((ref) => ref.watch(apiServiceProvider).fetchRewardConfig());
+
+class RewardsScreen extends ConsumerWidget {
   const RewardsScreen({super.key});
 
   @override
-  ConsumerState<RewardsScreen> createState() => _RewardsScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(l10nProvider).t;
+    final session = ref.watch(sessionProvider);
+    final config = ref.watch(rewardConfigProvider);
+    final user = session.user;
+    final primary = Theme.of(context).colorScheme.primary;
 
-class _RewardsScreenState extends ConsumerState<RewardsScreen> {
-  RewardsState? _rewards;
-  String? _error;
-  bool _loading = true;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final rewards = await ref.read(apiServiceProvider).fetchRewards();
-      if (!mounted) return;
-      setState(() {
-        _rewards = rewards;
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _claimCheckin() async {
-    if (_busy || _rewards == null || _rewards!.checkedInToday) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(apiServiceProvider).dailyCheckin();
-      _snack('Daily reward claimed!');
-      await ref.read(authControllerProvider.notifier).refreshUser();
-      await _load();
-    } catch (error) {
-      _snack(error.toString());
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _completeTask(RewardTaskItem task) async {
-    if (_busy || task.completedToday) return;
-    setState(() => _busy = true);
-    try {
-      await ref.read(apiServiceProvider).completeRewardTask(task.id);
-      _snack('You earned +${task.rewardCoins} coins!');
-      await ref.read(authControllerProvider.notifier).refreshUser();
-      await _load();
-    } catch (error) {
-      _snack(error.toString());
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _copyReferral(String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
-    _snack('Referral code copied: $code');
-  }
-
-  void _snack(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Earn Rewards')),
-      body: Builder(
-        builder: (context) {
-          if (_loading) return const Center(child: CircularProgressIndicator());
-          if (_error != null || _rewards == null) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error ?? 'Could not load rewards.', style: const TextStyle(color: Colors.white60)),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: _load, child: const Text('Retry')),
-                ],
-              ),
-            );
-          }
-          final rewards = _rewards!;
-          return RefreshIndicator(
-            onRefresh: _load,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+      appBar: AppBar(
+        title: Text(t('earn_rewards'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Row(
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.local_fire_department_outlined, color: Color(0xFFF59E0B)),
-                            const SizedBox(width: 8),
-                            Text('Daily check-in', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                            const Spacer(),
-                            Text('${rewards.streak}-day streak', style: const TextStyle(fontSize: 12, color: Colors.white60)),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: rewards.schedule
-                              .map((day) => Expanded(
-                                    child: Container(
-                                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
-                                      decoration: BoxDecoration(
-                                        color: day.day <= rewards.streak ? const Color(0xFF1E1E2A) : const Color(0xFF14141C),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: day.day == rewards.nextDay && !rewards.checkedInToday ? Border.all(color: Theme.of(context).colorScheme.primary) : null,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          Text('D${day.day}', style: const TextStyle(fontSize: 10, color: Colors.white54)),
-                                          const SizedBox(height: 2),
-                                          Text('${day.coins}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                                        ],
-                                      ),
-                                    ),
-                                  ))
-                              .toList(),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
-                          key: const Key('checkin_button'),
-                          onPressed: rewards.checkedInToday || _busy ? null : _claimCheckin,
-                          icon: const Icon(Icons.redeem_outlined),
-                          label: Text(rewards.checkedInToday ? 'Claimed today' : 'Claim +${rewards.nextReward} coins'),
-                        ),
-                      ],
-                    ),
-                  ),
+                Image.asset('assets/images/ic_stone.png', width: 18, height: 18),
+                const SizedBox(width: 5),
+                Text(formatCoins(user?.coinsBalance ?? 0), style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+      body: !session.isAuthenticated
+          ? EmptyState(icon: Icons.card_giftcard_rounded, title: t('Sign In Required'), subtitle: t('sign_in_to_continue'))
+          : config.when(
+              loading: () => const LoadingView(),
+              error: (error, _) => AppErrorView(message: '$error', retryLabel: t('retry'), onRetry: () => ref.invalidate(rewardConfigProvider)),
+              data: (data) => RefreshIndicator(
+                onRefresh: () async {
+                  ref.invalidate(rewardConfigProvider);
+                  await ref.read(sessionProvider.notifier).refreshUser();
+                },
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _header(data, t, primary),
+                    const SizedBox(height: 16),
+                    _checkinCard(context, ref, data, t),
+                    const SizedBox(height: 18),
+                    Text(t('daily_tasks'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(t('daily_tasks_desc'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF9A9AAB))),
+                    const SizedBox(height: 10),
+                    if (data.tasks.isEmpty) EmptyState(title: t('no_tasks_available')),
+                    for (final task in data.tasks) _taskTile(context, ref, task, t),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                Text('Earn more coins', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                if (rewards.tasks.isEmpty)
-                  const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No tasks available right now.', style: TextStyle(color: Colors.white60)))
-                else
-                  ...rewards.tasks.map((task) => Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: const Icon(Icons.stars_outlined),
-                          title: Text(task.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text('+${task.rewardCoins} coins', style: const TextStyle(fontSize: 12, color: Colors.white54)),
-                          trailing: FilledButton(
-                            onPressed: task.completedToday || _busy ? null : () => _completeTask(task),
-                            style: FilledButton.styleFrom(minimumSize: const Size(72, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
-                            child: Text(task.completedToday ? 'Done' : 'Earn'),
-                          ),
-                        ),
-                      )),
-                const SizedBox(height: 18),
-                Text('Invite friends', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Share your code — you earn +${rewards.inviteInviterCoins} coins and your friend gets +${rewards.inviteInviteeCoins} coins.',
-                          style: const TextStyle(fontSize: 12.5, color: Colors.white60),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                decoration: BoxDecoration(color: const Color(0xFF0B0B10), borderRadius: BorderRadius.circular(10)),
-                                child: Text(rewards.referralCode, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            OutlinedButton.icon(
-                              onPressed: () => _copyReferral(rewards.referralCode),
-                              icon: const Icon(Icons.copy, size: 16),
-                              label: const Text('Copy'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text('Friends joined: ${rewards.friendsJoined}', style: const TextStyle(fontSize: 12, color: Colors.white54)),
-                      ],
-                    ),
-                  ),
+              ),
+            ),
+    );
+  }
+
+  Widget _header(RewardConfig data, String Function(String, {Map<String, String>? args}) t, Color primary) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: [Color(0xFF29131F), Color(0xFF16131F)]),
+        border: Border.all(color: const Color(0xFF33192B)),
+      ),
+      child: Row(
+        children: [
+          Image.asset('assets/images/daily_checkin_top_ic.png', width: 54, height: 54, errorBuilder: (_, _, _) => const Icon(Icons.card_giftcard_rounded, size: 44)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('daily_reward_center'), style: const TextStyle(fontSize: 11.5, letterSpacing: 0.6, color: Color(0xFFB6B6C6))),
+                const SizedBox(height: 4),
+                Text(
+                  '+${data.availableCoins} ${t('coins')}',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: primary),
+                ),
+                Text(
+                  data.checkin.claimedToday
+                      ? t('come_back_tomorrow')
+                      : t('claim_daily_coins'),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF9A9AAB)),
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _checkinCard(BuildContext context, WidgetRef ref, RewardConfig data, String Function(String, {Map<String, String>? args}) t) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final nextDay = data.checkin.day.clamp(1, data.checkinSchedule.isEmpty ? 1 : data.checkinSchedule.length);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: const Color(0xFF15151F), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF232332))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(t('daily_checkin'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+              if (data.checkin.streak > 0)
+                Text('${t('active_streak')}: ${data.checkin.streak}', style: const TextStyle(fontSize: 11, color: Color(0xFFF7B955), fontWeight: FontWeight.w700)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(t('consecutive_checkins_desc'), style: const TextStyle(fontSize: 12, color: Color(0xFF9A9AAB))),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < data.checkinSchedule.length; i++)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 48,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: (i + 1) < nextDay
+                              ? const Color(0xFF1E2B20)
+                              : (i + 1) == nextDay
+                                  ? primary
+                                  : const Color(0xFF1C1C28),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if ((i + 1) < nextDay)
+                              const Icon(Icons.check_rounded, size: 15, color: Color(0xFF4ADE80))
+                            else
+                              Image.asset('assets/images/ic_stone.png', width: 15, height: 15),
+                            const SizedBox(height: 3),
+                            Text('${data.checkinSchedule[i]}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${t('streak_day')} ${i + 1}', style: const TextStyle(fontSize: 9.5, color: Color(0xFF7A7A8C))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: data.checkin.claimedToday ? null : () => _checkin(context, ref, t),
+            child: Text(data.checkin.claimedToday ? t('claimed_for_today') : t('claim_todays_reward')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _checkin(BuildContext context, WidgetRef ref, String Function(String, {Map<String, String>? args}) t) async {
+    try {
+      await ref.read(apiServiceProvider).checkin();
+      ref.invalidate(rewardConfigProvider);
+      await ref.read(sessionProvider.notifier).refreshUser();
+      if (context.mounted) AppSnack.show(context, t('checkin_claimed'));
+    } on ApiException catch (error) {
+      if (context.mounted) AppSnack.show(context, error.message);
+    }
+  }
+
+  Widget _taskTile(BuildContext context, WidgetRef ref, RewardTask task, String Function(String, {Map<String, String>? args}) t) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: const Color(0xFF15151F), borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: const Color(0xFF1F1F2D), borderRadius: BorderRadius.circular(12)),
+            child: Icon(task.isAd ? Icons.play_circle_fill_rounded : Icons.link_rounded, color: const Color(0xFFF7B955), size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Image.asset('assets/images/ic_stone.png', width: 13, height: 13),
+                    const SizedBox(width: 4),
+                    Text('+${task.rewardCoins}', style: const TextStyle(fontSize: 12, color: Color(0xFFF7B955), fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(78, 36), padding: const EdgeInsets.symmetric(horizontal: 14)),
+            onPressed: () => _runTask(context, ref, task, t),
+            child: Text(t('claim'), style: const TextStyle(fontSize: 12.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _runTask(BuildContext context, WidgetRef ref, RewardTask task, String Function(String, {Map<String, String>? args}) t) async {
+    final api = ref.read(apiServiceProvider);
+    try {
+      if (task.isLink) {
+        final url = task.targetUrl ?? '';
+        if (url.isNotEmpty) {
+          await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        }
+        await Future<void>.delayed(const Duration(seconds: 3));
+        await api.claimTask(task.id);
+      } else {
+        final ticket = await api.adTicket(type: 'task', id: task.id);
+        final config = await ref.read(appConfigProvider.future);
+        final unitId = config.admobUnit('rewarded_id');
+        final ads = ref.read(rewardedAdServiceProvider);
+        final loaded = await ads.load(unitId, userId: '${ref.read(sessionProvider).user?.id}', customData: ticket.ticket);
+        if (!loaded) throw ApiException(t('ad_not_completed'));
+        final outcome = await ads.show();
+        if (!outcome.earned) throw ApiException(outcome.error ?? t('ad_not_completed'));
+        await api.claimTask(task.id);
+      }
+      ref.invalidate(rewardConfigProvider);
+      await ref.read(sessionProvider.notifier).refreshUser();
+      if (context.mounted) AppSnack.show(context, t('task_claimed'));
+    } on ApiException catch (error) {
+      if (context.mounted) AppSnack.show(context, error.message);
+    }
   }
 }

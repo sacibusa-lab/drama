@@ -2,47 +2,41 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:viralstories/core/api_client.dart';
-import 'package:viralstories/core/app_config.dart';
-import 'package:viralstories/core/auth_controller.dart';
+import 'package:viralstories/core/models.dart';
+import 'package:viralstories/core/state.dart';
 import 'package:viralstories/features/auth/login_screen.dart';
-import 'package:viralstories/models/user.dart';
-import 'package:viralstories/services/api_service.dart';
 
-class _FakeApiService extends ApiService {
-  _FakeApiService() : super(ApiClient(baseUrl: 'http://localhost/api/v1'));
-
+class _FakeSession extends SessionController {
   int loginCalls = 0;
+  String? lastEmail;
 
   @override
-  Future<AppConfig> fetchConfig({String? platform}) async {
-    return AppConfig.fromJson({
-      'app': {'name': 'ViralStories AI'},
-      'auth': {'google': false, 'apple': false, 'phone': false},
-      'update': {'platform': 'android', 'version_code': '1', 'force_update': false},
-    });
-  }
+  SessionState build() => const SessionState(restored: true);
 
   @override
-  Future<AuthResult> login({required String email, required String password, String? deviceName}) async {
+  Future<Object?> login(String email, String password) async {
     loginCalls++;
-    return const AuthResult(
-      token: 'token-1',
-      user: AppUser(
-        id: 1,
-        uid: 'DR-ABC123',
-        name: 'Viewer',
-        username: 'Drama_12345',
-        email: 'viewer@example.com',
-        coins: 10,
-        bonusCoins: 0,
-        vip: false,
-        referralCode: 'DR-ABC123',
-        emailVerified: true,
-      ),
-    );
+    lastEmail = email;
+    state = state.copyWith(error: 'Invalid email or password credentials');
+    return null;
   }
 }
+
+final _settings = AppSettings.fromJson({
+  'app_name': 'ViralStories AI',
+  'primary_color': '#e11d48',
+  'primary_color_to': '#f97316',
+  'auth': {'google_login_enabled': false, 'phone_login_enabled': false},
+});
+
+Widget _app(_FakeSession session) => ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => session),
+        settingsProvider.overrideWith((ref) async => _settings),
+        translationsProvider.overrideWith((ref) async => const <String, String?>{}),
+      ],
+      child: const MaterialApp(home: LoginScreen()),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,37 +44,40 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('login screen validates empty fields before calling the API', (tester) async {
-    final fake = _FakeApiService();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [apiServiceProvider.overrideWithValue(fake)],
-      child: const MaterialApp(home: LoginScreen()),
-    ));
+    final session = _FakeSession();
 
-    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpWidget(_app(session));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byType(FilledButton).first);
     await tester.pump();
 
-    expect(find.text('Please enter your email address.'), findsOneWidget);
-    expect(find.text('Please enter your password.'), findsOneWidget);
-    expect(fake.loginCalls, 0);
+    expect(session.loginCalls, 0);
   });
 
-  testWidgets('login screen signs in with valid credentials', (tester) async {
-    final fake = _FakeApiService();
-    final container = ProviderContainer(overrides: [apiServiceProvider.overrideWithValue(fake)]);
-    addTearDown(container.dispose);
+  testWidgets('login screen submits the credentials to the session controller', (tester) async {
+    final session = _FakeSession();
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: const MaterialApp(home: LoginScreen()),
-    ));
+    await tester.pumpWidget(_app(session));
+    await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.enterText(find.byKey(const Key('login_email')), 'viewer@example.com');
-    await tester.enterText(find.byKey(const Key('login_password')), 'secret-password');
-    await tester.tap(find.byKey(const Key('login_submit')));
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'viewer@example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'secret-password');
+    await tester.tap(find.byType(FilledButton).first);
+    await tester.pump();
 
-    expect(fake.loginCalls, 1);
-    expect(container.read(authControllerProvider).isAuthenticated, isTrue);
-    expect(container.read(authControllerProvider).user?.email, 'viewer@example.com');
+    expect(session.loginCalls, 1);
+    expect(session.lastEmail, 'viewer@example.com');
+    expect(find.text('Invalid email or password credentials'), findsOneWidget);
+  });
+
+  testWidgets('login screen offers registration and skips', (tester) async {
+    final session = _FakeSession();
+
+    await tester.pumpWidget(_app(session));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('auth_create_title'), findsWidgets);
+    expect(find.text('skip_for_now'), findsOneWidget);
   });
 }

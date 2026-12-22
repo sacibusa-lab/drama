@@ -2,161 +2,140 @@
 
 Base URL: `https://viralstoriesai.com/api/v1` (local: `http://127.0.0.1:8000/api/v1`)
 
-All endpoints accept and return JSON. Send `Accept: application/json`.
+This is the same contract the original **DrameReel 1.0.5** Flutter app speaks (reconstructed from the APK and verified
+against the live demo API), so the mobile app is a drop-in client.
 
-- **Public** endpoints work anonymously; if you send `Authorization: Bearer <token>` they return per-user fields (lock state, favourite flags, continue watching).
-- **Protected** endpoints require `Authorization: Bearer <token>` (Laravel Sanctum). Token is returned by every login/register/social endpoint.
-- Success: `{ "status": true, ... }`. Errors: `{ "status": false, "message": "…" }` with HTTP `401` (no/expired token), `403` (banned), `404`, `422` (validation) or `500`.
+## Headers
 
-## 1. Bootstrap & catalog (public)
+Every request needs:
 
-### GET /app/config?platform=android|ios
-App bootstrap: branding, support/social links, store links, update policy, feature flags, auth providers, reward rules and the ad unit ids for the platform.
+| Header | Value |
+| --- | --- |
+| `X-App-Key` | one of the keys in the `APP_API_KEYS` env (comma separated). Defaults: `ViralStories_android_…`, `ViralStories_ios_…` |
+| `X-App-Platform` | `android` or `ios` (also accepted as `?platform=` on `app-config`) |
+| `Authorization` | `Bearer <token>` for authenticated routes |
 
-```json
-{ "status": true, "data": {
-  "app": { "name", "logo", "player_loading_logo", "primary_color", "primary_color_to", "theme_color_mode", "maintenance_mode" },
-  "support": { "email", "phone" },
-  "social": { "facebook", "twitter", "instagram", "youtube", "tiktok", "snapchat", "telegram", "whatsapp" },
-  "store": { "play_store_url", "app_store_url" },
-  "legal": { "privacy_policy", "terms_of_service", "rate_us_link" },
-  "update": { "platform", "version_code", "force_update", "update_link" },
-  "features": { "cast_enabled", "ads_enabled", "ad_provider", "ad_type" },
-  "auth": { "google", "google_client_id", "apple", "phone", "email_verification_skip", "username_prefix" },
-  "push": { "enabled", "firebase": { "apiKey", "projectId", "storageBucket", "messagingSenderId", "appId" } },
-  "rewards": { "welcome_bonus_coins", "episode_unlock_cost", "daily_ad_unlock_limit", "invite_inviter_coins", "invite_invitee_coins" },
-  "ads": { "admob_*", "applovin_*", "unity_*", "ironsource_*", "vast_*", "mediation_mode", "mediation_weights" }
-} }
-```
+Missing/invalid key → `401 {"success":false,"message":"API Access Key is required."}`
+Missing/invalid platform → `400 {"success":false,"message":"Invalid or missing platform. Must be \"android\" or \"ios\"."}`
 
-`update.version_code` / `update.force_update` drive the "update required" gate (compare against the installed app version) and
-`app.maintenance_mode` short-circuits the app to a maintenance screen. `auth.google_client_id` is the
-OAuth web client id the app must pass as `serverClientId` to Google Sign-In so the returned `id_token` can be
-posted to `/auth/google`. `push.enabled` turns true once the four Firebase web settings
-(`firebase_web_api_key`, `firebase_project_id`, `firebase_web_app_id`, `firebase_web_messaging_sender_id`) are saved in
-Admin → Settings → Push Notifications; `push.firebase.*` matches the Firebase client options so `firebase_core` can be
-initialised at runtime without `google-services.json`.
+Responses use `{"status": true, "message"?: "…", "data": …}`. A few endpoints return a bare `{"data": …}`
+(marked below). Validation errors are Laravel's `{"message","errors"}` (422). Auth failures: `401 {"message":"Unauthenticated."}`.
+`status:false` payloads carry a human message, e.g. `{"status":false,"message":"Insufficient coins."}` (422).
 
-### GET /home
-`{ featured[], trending[], latest[], continue_watching[], categories[] }` — *continue_watching* is filled when authenticated (`series`, `episode_id`, `episode_number`, `progress_ms`, `duration_ms`, `watched_at`).
+## 1. Bootstrap (public)
 
-### GET /categories
-Active categories ordered by `sort_order`: `id, name, slug, description, icon, image, sort_order`.
+- `GET /app-config?platform=android|ios` → `{platform, general{privacy_policy_link, terms_of_service_link, rate_us_link, force_update, update_link, version_code, cast_enabled}, ads{enabled, status, app_ads_enabled, admob{status, app_id, banner_id, interstitial_id, rewarded_id}, applovin{…}, unity{…}, ironsource{…}, mediation{mode, weights}, placements, vast{status, enabled, url, skip_seconds, frequency}}, monetization{app_ads_enabled, app_ad_provider, app_ad_type, web_ad_provider, web_ad_type}}`
+- `GET /settings` → `{app_name, primary_color, primary_color_to, is_gradient, support_email, support_phone, maintenance_mode, referral_enabled, auth{allow_email_verification_skip, google_login_enabled, google_client_id, apple_login_enabled, apple_client_id, phone_login_enabled, username_prefix}, monetization{coin_system_enabled, episode_unlock_cost, store_currency, episode_unlock_method, episode_unlock_allow_vip, daily_ad_unlock_limit, web_ad_*, app_ad_*}, meta_title, social{…}, app_links{google_play, app_store}, legal{privacy_policy, terms_of_service, cookie_policy, contact_us}, ads{…}}`
+- `GET /languages` → `{default, languages[{name, code, flag(emoji), is_default}]}`
+- `GET /translations?lang=en` → `{lang, translations{key: value|null}}` (775 EN keys, 9 languages)
 
-### GET /series
-Query: `category=<slug>`, `search=<text>`, `featured=1`, `premium=1`, `free=1`, `sort=latest|views|likes|title`, `page`, `per_page` (max 50).
-Response: `data[]` (series cards) + `meta { current_page, per_page, total, last_page }`.
+## 2. Catalog
 
-Series card: `id, title, slug, synopsis, poster, featured_image, is_premium, is_featured, is_dubbed, content_rating, free_episodes, episode_price, views, likes, genres[], episodes_count, created_at`.
+- `GET /home` → `{hero[], categories[{id, name, slug, image_url}], sections[{key, title, category_slug?, genre?, items[]}]}`.
+  Sections: `new_releases`, `popular`, `<featured genre>`, `premium`, `genre:<slug>` (first 8 categories).
+  Home/genre items are series cards **plus** `genres[]` and `free_episodes`.
+- `GET /genres` → `{sections[{key: "genre:<slug>", title, category{id, name, slug, image_url}, items[]}]}`
+- `GET /series?category_slug=&featured=1&premium=1&dubbed=1&sort=popular&page=` → paginator of series cards (15/page)
+- `GET /series/{slug|id}` → series card
+- `POST /series/{id|slug}/like` (auth) → `{is_liked, likes_count}`
+- `GET /search?q=` → paginator of search cards (`…, synopsis, genre, search_count, …`)
+- `GET /search/trending` → `{items[]}` (most-tracked series)
+- `POST /search/track` (auth) → `{series_id}` or `{q}` → `{search_count}`
+- `GET /recommendations?limit=10` → `{items[]}` (series cards + `watch{slug, episode_number}`)
+- `GET /watch/{slug}?episode=&episodes_page=` → `{series{…, likes_count, is_liked, is_favorited}, episodes[{id, episode_number, is_free, is_unlocked, video_url, sources[{quality, source_type, source_url}]}], episodes_page, episodes_per_page(30), episodes_total, episodes_pages, active_episode, resume{episode_number, position_ms, completed}|null, unlock{method, cost, allow_vip, daily_ad_limit, ad_unlocks_today}}`
+  Locked episodes return `video_url: ""` and `sources: []`. Works anonymously (token optional).
 
-### GET /series/{slug}
-Series card + `episodes[]` (`id, series_id, number, title, source_type, quality, is_locked, video_url, embed_code`), `is_favorite`, `resume_episode_number`, `progress_ms`.
+Series card: `id, slug, title, is_premium, content_rating, is_featured, is_dubbed, initial_views, poster_url, featured_image_url, logo_url`.
 
-Unlock rules (same as the website): non-premium series are always open; premium series open episodes `<= free_episodes`; VIP members open everything; otherwise an episode must be unlocked (coins / rewarded ad) — locked episodes return `video_url: ""`.
+## 3. Playback actions (auth)
 
-### GET /episodes/{episode}
-Episode + `series` card, `unlock_price`, `coins` (logged-in balance), `vip`. Signed `video_url` only when the episode is open.
+- `PUT /watch/progress` → `{series_id, episode_number, position_ms, duration_ms?}` → `{status:true}`
+- `POST /episodes/{id}/unlock` → `{method: coins|ad, ticket?}`
+  - `coins`: deducts `unlock.cost`; 422 `Insufficient coins.`
+  - `ad`: capped by `rewards.daily_ad_limit` (422 `Daily ad limit reached.`); when `ad_ssv_required` is on, a rewarded
+    `ads/ticket` is required (422 `Ad reward not verified.`)
+  - success: `{status:true, message:"Episode unlocked successfully.", data:{episode_id, unlock_method}}`; already unlocked → `{status:true, message:"Already unlocked."}`
+- `POST /episodes/{id}/report` → `{reason, details?}` → 201 `{status, message, data{…, status:'pending'}}`; duplicate pending → 422
+- `POST /ads/ticket` → `{type: episode|task, id}` → `{ticket, user_id, required}` (used as AdMob SSV `custom_data`)
+- `GET|POST /ads/admob/ssv` (no app key, called by Google) → verifies the ECDSA signature, redeems the ticket and grants the unlock/task
 
-### GET /coin-packages · GET /membership-packages
-Active packages for the top-up/VIP screens (`bonus_active`, `effective_amount` computed).
+## 4. Library (auth)
 
-## 2. Authentication
+- `GET /my-list` → paginator of series cards
+- `GET /my-list/ids` → `{ids[]}`
+- `POST /my-list/{id|slug}/toggle` → `{is_favorited}`
+- `GET /continue-watching` → `[{series{id, slug, title, poster_url, featured_image_url, is_premium, episodes_total}, episode_number, position_ms, duration_ms, progress, completed, updated_at}]`
+- `DELETE /continue-watching` (clear all) · `DELETE /continue-watching/{seriesId}`
 
-| Method | Endpoint | Body |
-| --- | --- | --- |
-| POST | /auth/register | `name, email, password, referral_code?, phone?, device_name?` |
-| POST | /auth/login | `email` (or username/uid) **or** `phone`, `password`, `device_name?` |
-| POST | /auth/google | `email` or `id_token`, `name?` |
-| POST | /auth/apple | `email` or `identityToken`, `name?` |
-| POST | /auth/phone | `phone`, `name?` |
-| POST | /auth/forgot-password | `email` → sends 6-digit code |
-| POST | /auth/reset-password | `email, code, password` |
+## 5. Wallet & payments (auth)
 
-All return `{ status, token, token_type: "Bearer", user }` (except forgot/reset). Register applies the welcome bonus and, when `referral_code` matches, credits both inviter and invitee.
+- `GET /coin-packages` → `{"data":[{code, name, coins, price_amount, price_currency, bonus_active, bonus_coins, bonus_ends_at, bonus_seconds_remaining}]}`
+- `GET /membership-packages` → `{"data":[{code, name, duration_days, description, price_amount, price_currency, promo_price_amount, promo_starts_at, promo_ends_at, promo_active, current_price_amount, original_price_amount, discount_percent, promo_seconds_remaining}]}`
+- `GET /payments/providers` → `{"data":{"enabled":{stripe, paypal, flutterwave, razorpay, paystack, google_play, app_store}, "platform"}}`
+- `POST /payments/checkout` → `{package_code, provider}` → `{payment_order_id, provider, status, item_type, package_code, package_name, coins, amount, currency}` +
+  `product_id` (store providers) or `redirect_url` (web gateways). Email verification required (403).
+- `GET /payments/orders/{id}` → `{"data":{payment_order_id, provider, status, coins, paid_at}}`
+- `GET /wallet/payment-orders` → `{"data":{"items":[PaymentOrder…], "pagination":{current_page, per_page, last_page, total}}}`
+- `GET /wallet/unlocked-episodes` → `{status:true, data:{items[{id, series_id, series_title, series_slug, poster_url, episode_number, coins_spent, unlock_method, created_at}], pagination}}`
+- `POST /payments/google-play/verify` → `{package_code, product_id, purchase_token}` → credits coins/VIP (Play Developer API check)
+- `POST /payments/app-store/verify` → `{package_code, product_id, receipt_data}` → credits coins/VIP (Apple verifyReceipt)
 
-### Protected auth
-- `GET /auth/me` → `{ status, user }`
-- `POST /auth/logout` → revokes current token
-- `PUT /profile` → `name?, email?, phone?, avatar?`
+Store verification settings: `google_play_service_account_json`, `android_package_name`, `app_store_shared_secret`.
+Unverifiable receipts → 422 and the order stays pending; if the verifier is not configured the purchase is accepted and logged.
 
-User object: `id, uid, name, username, email, phone, avatar, coins, bonus_coins, vip, vip_expires_at, referral_code, email_verified, created_at`.
+## 6. Rewards (auth)
 
-## 3. Playback & episode actions (protected)
+- `GET /rewards/config` → `{platform, enabled, checkin_schedule[7], tasks[{id, platform, title, type(ad|link), target_url, reward_coins, sort_order, is_active}], available_coins, checkin{claimed_today, streak, next_streak, day, broken}, server_date}`
+- `POST /rewards/checkin` → `{day, coins, streak, coins_balance}` (403 `Email verification required.` for unverified users; 422 if already claimed)
+- `POST /rewards/tasks/{id}/claim` → `{task_id, coins, coins_balance}`
+- `GET /referral` → `{"data":{enabled, code, inviter_coins, invitee_coins, invited_count, earned_coins, redeemed, can_redeem, redeem_until, share_url}}`
+- `POST /referral/redeem` → `{code}` → `{coins, coins_balance}`
 
-- `POST /episodes/{episode}/start` — analytics start event (`episode_starts`).
-- `POST /episodes/{episode}/progress` — body `progress_ms, duration_ms?` → upserts watch history / continue watching.
-- `POST /episodes/{episode}/unlock` — body `method: coins|ad`.
-  - `coins` deducts `episode_price` (or `episode_unlock_cost`) coins and returns the unlocked episode (`video_url` filled) + new `coins`.
-  - `ad` does **not** unlock by itself: the client shows a rewarded ad and the unlock is granted by the AdMob SSV callback
-    `GET|POST /ads/admob/ssv?…&signature=…` (ECDSA-SHA256 verified against Google's public keys, honours `daily_ad_unlock_limit`).
-    Calling `unlock` with `method: ad` returns `422` (`"Rewarded unlocks are granted by the ad network. Watch the rewarded ad to unlock this episode."`);
-    the client instead shows the rewarded ad with `user_id` + `custom_data={"episode_id":N}` as server-side verification
-    options and then polls `GET /episodes/{episode}` until `is_locked` flips to false. The callback expects
-    `key_id`, `signature` (ECDSA-SHA256 over the query string before `&signature=`), `user_id` and
-    `custom_data={"episode_id":N}`, and honours `rewards.daily_ad_unlock_limit` (0 = unlimited).
-    Locally, disable signature checks with `ADMOB_SSV_VERIFY=false` and simulate:
-    `GET /api/v1/ads/admob/ssv?user_id=<id>&custom_data={"episode_id":<id>}&signature=x`.
-- `POST /episodes/{episode}/report` — body `reason, details?`.
+## 7. Account
 
-## 4. Library (protected)
+Public auth: `POST /auth/login {email|username|phone, password}`, `/auth/register {name, email, password, password_confirmation, phone?, referral_code?}`,
+`/auth/google {id_token}`, `/auth/phone {firebase_id_token}`, `/auth/forgot-password {email}`, `/auth/reset-password {email, code, password}`,
+`/auth/2fa/verify {challenge_token, code}`.
+Login/register/social return `{status, message, data:{user, token}}` (2FA accounts return `data:{two_factor_required:true, challenge_token}` instead of a token).
 
-- `GET /my-list` — favourites (series cards).
-- `POST /series/{series}/favorite` → `{ status, message, is_favorite }`.
-- `POST /series/{series}/like` → `{ status, liked, likes }`.
-- `GET /history` — `[{ series, episode_id, episode_number, progress_ms, duration_ms, watched_at }]`.
-- `DELETE /history/{series}` — remove one series from history.
+Authenticated:
 
-## 5. Wallet & rewards (protected)
+| Endpoint | Notes |
+| --- | --- |
+| `GET /auth/me` | full user object |
+| `POST /auth/refresh` | new token, old one revoked |
+| `POST /auth/logout` | revokes the current token |
+| `DELETE /auth/account` | deletes the account |
+| `POST /auth/password/update` | `current_password, new_password` |
+| `POST /auth/email-otp/resend` · `POST /auth/email-otp/verify {code}` | email verification (6-digit code) |
+| `POST /auth/2fa/setup` → `{secret, otpauth_url}` · `/auth/2fa/confirm {code}` · `/auth/2fa/disable {code}` | TOTP |
+| `PUT /profile` | `name, email, phone?` → `{user}` |
+| `POST /profile/avatar` (multipart `avatar`) · `DELETE /profile/avatar` | `{user}` |
+| `GET /notification-settings` · `PUT /notification-settings {new_episode?, continue_watching?, vip_expiry?}` | `{new_episode, continue_watching, vip_expiry}` |
+| `GET /devices` | `{items[{id, device_uid, platform, ip_address, login_method, brand, model, device_name, os_version, system_name, app_version, app_build, is_physical_device, last_seen_at, created_at}]}` |
+| `DELETE /devices/{id}` · `POST\|DELETE /devices/logout-all` | sign devices out |
+| `POST /device/register` | `device_uid, platform, brand?, model?, device_name?, os_version?, system_name?, app_version?, app_build?, is_physical_device?, login_method?` → `{id, ok}` |
+| `POST /device/push-token` | `fcm_token, platform, device_uid?` → `{ok}` |
+| `GET /inbox` | paginator of `{id, title, body, image_url, action_url, read_at, created_at}` |
+| `GET /inbox/unread-count` → `{count}` · `POST /inbox/read-all` · `POST /inbox/{id}/read` · `DELETE /inbox/{id}` | |
+| `GET\|POST /support/tickets` | list (paginator) · create `{subject, message}` → `{id}` |
+| `GET /support/tickets/{id}` | `{id, subject, status, last_message_at, closed_at, created_at, messages[{id, sender(user|support), body, created_at}]}` |
+| `POST /support/tickets/{id}/reply` | `{message}` → `{ok}` |
 
-- `GET /wallet` → `{ data: { user, transactions[] } }` (last 20 transactions: `id, type, package_name, coins, amount, currency, gateway, status, paid_at, created_at`).
-- `POST /checkout` — body `item_type: coins|membership, item_id, gateway: google_play|app_store|paystack|stripe|paypal|flutterwave|razorpay`.
-  Creates a pending transaction and returns:
-  `{ transaction_id, gateway, item_type, package_name, coins, amount, currency, status }` plus
-  - store gateways (`google_play`, `app_store`): `product_id` (package `code`, use it as the store product id) and `verify_url`;
-  - web gateways: `payment_url` (open in a WebView/browser; the webhook marks the order paid).
-  After a store purchase completes, call `POST /payments/google-play/verify` (`purchase_token`, `transaction_id`) or
-  `POST /payments/app-store/verify` (`receipt`/`signedPayload`, `transaction_id`) — the transaction is marked paid and coins/VIP are credited.
-  Both endpoints verify the receipt with the store before crediting:
-  `google_play` uses the Play Developer API (service-account JSON in setting `google_play_service_account_json`,
-  package name in `android_package_name`, `purchaseState` must be `0`), `app_store` posts to Apple's `verifyReceipt`
-  (shared secret in `app_store_shared_secret`, sandbox fallback via status `21007`). An unverifiable receipt returns `422`
-  and the transaction stays `pending`. When those settings are empty the endpoints fall back to trusting the posted
-  token (the fallback is written to the activity log) so local/staging builds keep working — configure them before
-  opening the store listings.
-- `GET /rewards` → `{ coins, checked_in_today, streak, next_day, next_reward, schedule[], tasks[], referral_code, invite_inviter_coins, invite_invitee_coins, friends_joined }` (send `platform=android|ios`).
-- `POST /rewards/checkin` → daily streak reward (`status, message, data { day, coins, balance }`).
-- `POST /rewards/tasks/{task}/complete` → daily task reward.
+User object (`/auth/me`): `id, user_code, name, email, username, phone, coins_balance, membership_expires_at, last_checkin_date, checkin_streak, auth_provider, status, email_verified, joined_at, avatar_url, two_factor_enabled, available_rewards_coins`.
+Login/register use a smaller variant (`id, user_code, name, email, username, phone, coins_balance, auth_provider, status, email_verified, joined_at, avatar_url`).
 
-In-app purchases use the `POST /checkout` → store billing → `POST /payments/*/verify` flow described above.
+## 8. Webhooks (server-to-server)
 
-## 6. Notifications & devices (protected)
-
-- `GET /notifications` → `{ data: [{ id, title, body, image_url, action_url, is_read, created_at }], unread_count }`.
-- `POST /notifications/{id}/read` · `POST /notifications/read-all`.
-- `POST /devices` — body `fcm_token, platform: android|ios|web, device?, name?, app_version?` → stores the FCM token on the user and in `user_devices` for push delivery.
-
-## 7. Webhooks (server-to-server, no auth header)
-
-`POST /webhooks/{paystack,stripe,paypal,flutterwave,razorpay,google_play}` and `POST /webhooks/store/{app-store,google-play}` — mark transactions paid via `mark_transaction_paid()`.
+`POST /webhooks/{paystack, stripe, paypal, flutterwave, razorpay, google_play}` and `/webhooks/store/{app-store, google-play}`.
 
 ---
 
-## Flutter app
+## Flutter app (`mobile/`)
 
-The app lives in `mobile/` (Flutter 3.50, Android + iOS from one codebase) and consumes the endpoints above:
-
-- `core/` — Dio client with `Authorization: Bearer` interceptor and 401 handling, `AppConfig` bootstrap from `/app/config`,
-  theme from `app.primary_color`/`primary_color_to`, `ConfigGate` (maintenance screen + force-update via `package_info_plus`),
-  `RewardedAdService` (`google_mobile_ads`, SSV-backed unlock polling), `PushService`/`PushRegistrar` (`firebase_messaging`),
-  `SocialAuthService` (`google_sign_in`, `sign_in_with_apple`), `BillingService` (`in_app_purchase`).
-- `features/auth` — login (email/phone + Google/Apple), register, forgot/reset password, edit profile.
-- `features/home` — featured/trending/latest rows + continue watching.
-- `features/catalog` — categories, search, series detail with episode grid (coin unlock, rewarded-ad unlock).
-- `features/player` — `video_player` with signed stream URLs, progress reporting every ~10 s.
-- `features/wallet` — coin packs, VIP plans, transactions, store purchase flow then `/payments/*/verify`.
-- `features/rewards` — daily check-in, tasks, invite/referral code sharing.
-- `features/library` — my list, history.
-- `features/profile` — profile edit, notifications, wallet/rewards shortcuts, legal links, logout.
-
-Build/run: `cd mobile && flutter pub get && flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1`
-(see `mobile/README.md`, and `MOBILE_RELEASE.md` for signing, Firebase, AdMob and store setup).
+The app in [`mobile/`](./mobile/README.md) is the 1:1 client for this contract: splash/bootstrap, auth (email, Google,
+phone, OTP, 2FA, forgot/reset), home (hero + categories + sections + continue watching), genres, search, reels,
+watch screen (player, switcher, coin/ad/VIP unlock, like/favorite/share/report, progress), my list, profile, wallet
+(coins + VIP + in-app purchases + payment webview + history), rewards, invite, inbox, support tickets, devices,
+notification settings, language picker and legal pages — with the original app's 68 images, 4 fonts and the
+`/translations` copy.

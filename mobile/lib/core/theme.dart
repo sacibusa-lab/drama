@@ -10,20 +10,28 @@ Color colorFromHex(String hex, {Color fallback = const Color(0xFFE11D48)}) {
   return parsed == null ? fallback : Color(0xFF000000 | parsed);
 }
 
-ThemeData buildAppTheme({String primaryColor = '#e11d48', String primaryColorTo = '#f97316'}) {
+ThemeData buildAppTheme({
+  String primaryColor = '#e11d48',
+  String primaryColorTo = '#f97316',
+  bool gradient = true,
+}) {
   final seed = colorFromHex(primaryColor);
   final secondary = colorFromHex(primaryColorTo, fallback: seed);
   final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark).copyWith(
     primary: seed,
-    secondary: secondary,
-    surface: const Color(0xFF0B0B10),
+    secondary: gradient ? secondary : seed,
+    surface: const Color(0xFF14141C),
+    onSurface: Colors.white,
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    fontFamily: 'LexendDeca',
+    fontFamilyFallback: const ['Almarai'],
     scaffoldBackgroundColor: const Color(0xFF0B0B10),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFF0B0B10),
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: false,
     ),
@@ -34,27 +42,58 @@ ThemeData buildAppTheme({String primaryColor = '#e11d48', String primaryColorTo 
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF14141C),
+      fillColor: const Color(0xFF16161F),
+      hintStyle: const TextStyle(color: Color(0xFF8A8A99)),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: seed, width: 1.4)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: seed,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
       ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(50),
+        side: const BorderSide(color: Color(0xFF2A2A38)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: seed),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: Color(0xFF1D1D29),
+      contentTextStyle: TextStyle(color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xFF1F1F2B), thickness: 1, space: 1),
+    tabBarTheme: TabBarThemeData(
+      labelColor: Colors.white,
+      unselectedLabelColor: const Color(0xFF8A8A99),
+      indicatorColor: seed,
+      dividerColor: Colors.transparent,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: const Color(0xFF14141C),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Color(0xFF14141C),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     ),
   );
 }
 
-String compactNumber(num value) {
-  if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
-  if (value >= 1000) return '${(value / 1000).toStringAsFixed(1)}K';
-  return value.toString();
-}
-
-String formatDuration(Duration duration) {
-  final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
-  final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-  if (duration.inHours > 0) return '${duration.inHours}:$minutes:$seconds';
-  return '$minutes:$seconds';
+LinearGradient brandGradient(String from, String to, {bool gradient = true}) {
+  final start = colorFromHex(from);
+  final end = gradient ? colorFromHex(to, fallback: start) : start;
+  return LinearGradient(colors: [start, end], begin: Alignment.centerLeft, end: Alignment.centerRight);
 }

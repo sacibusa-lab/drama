@@ -62,7 +62,9 @@ Store product ids are the package `code` values from Admin → Coin Packages / M
 - Google Play Console → Monetise → Products → **In-app products** (consumable coin packs, `coins_*`) and
   **Subscriptions** (`vip_*`). Same id, same price as the admin package, activate every product.
 - App Store Connect → Features → In-App Purchases (consumable `coins_*`) and Subscriptions (`vip_*`) with matching prices.
-- After a purchase the app calls `POST /payments/google-play/verify` / `POST /payments/app-store/verify`.
+- After a purchase the app calls `POST /payments/google-play/verify` (`package_code, product_id, purchase_token`)
+  or `POST /payments/app-store/verify` (`package_code, product_id, receipt_data`). Web gateways use
+  `POST /payments/checkout` → `redirect_url` → `GET /payments/orders/{id}` polling.
 
 ### Server-side receipt verification (required before publishing)
 
@@ -81,26 +83,23 @@ When those settings are empty the endpoints fall back to trusting the posted tok
 ## 4. Firebase Cloud Messaging (push)
 
 1. Firebase console → create project → add Android app (`com.viralstoriesai.viralstories`) and iOS app (same bundle id).
-2. Android: download `google-services.json` to `mobile/android/app/` (git-ignored). The app itself initialises
-   Firebase at runtime from `/app/config` → `push.firebase` (web API key, project id, app id, sender id) so
-   `google-services.json` is only needed for the FCM/Google services Gradle plugin; without it Android still works
-   because the runtime options are used. Adding the plugin is optional.
+2. Android: download `google-services.json` to `mobile/android/app/` (git-ignored) and apply the Google Services
+   Gradle plugin; iOS: add `GoogleService-Info.plist` to `Runner/` (git-ignored). The app calls
+   `Firebase.initializeApp()` with the native config (push + phone sign-in) and registers the FCM token via
+   `POST /device/push-token` after login. Without the Firebase files the app skips push silently.
 3. iOS: upload an APNs authentication key (`.p8`) in Firebase → Project settings → Cloud Messaging.
-4. Fill the same four values in Admin → Settings → **Push Notifications**
-   (`firebase_web_api_key`, `firebase_project_id`, `firebase_web_app_id`, `firebase_web_messaging_sender_id`).
-   `/app/config` then reports `push.enabled = true` and the app registers the device via `POST /api/v1/devices`
-   after login (and refreshes the token when FCM rotates it).
-5. Notifications sent from Admin → Notifications are stored in-app; push delivery uses the stored `fcm_token`s.
+4. Notifications sent from Admin → Push Notifications are stored in the user's inbox
+   (`GET /api/v1/inbox`) and delivered through the stored `fcm_token`.
 
 ## 5. Google & Apple sign-in
 
-- **Google:** create an OAuth *web* client in Google Cloud (the server already supports `/auth/google` with an
-  `id_token`). Save its client id in the `google_client_id` setting — `/app/config` exposes it as
-  `auth.google_client_id` and the app passes it as `serverClientId` to `google_sign_in`, which returns the `id_token`
-  the app posts to `/auth/google`. Add the Android OAuth client with the release keystore's SHA-1 as well.
-  iOS: add the reversed client id URL scheme to `Info.plist` (`CFBundleURLTypes`) and the iOS client id to `GIDClientID` if prompted by the SDK.
-- **Apple:** enable *Sign in with Apple* on the App ID and the Xcode capability (§2). The app posts the identity token
-  to `/auth/apple`. Google/Apple buttons only appear when the admin toggles *Google login* / *Apple login* are on.
+- **Google:** create an OAuth *web* client in Google Cloud. Save its client id in the `google_client_id` setting —
+  `GET /settings` exposes it as `auth.google_client_id` and the app passes it as `serverClientId` to `google_sign_in`,
+  which returns the `id_token` the app posts to `POST /auth/google`. Add the Android OAuth client with the release
+  keystore's SHA-1 as well.
+- **Phone:** enable Phone sign-in in Firebase and add the SHA-1/SHA-256 certificates; the app uses
+  `firebase_auth` → `POST /auth/phone {firebase_id_token}`. The button only appears when *Phone login* is enabled in
+  Admin → Settings → Authentication.
 
 ## 6. AdMob (rewarded unlocks)
 
@@ -109,9 +108,10 @@ When those settings are empty the endpoints fall back to trusting the posted tok
    `admob_status` on. The app only offers the "watch a rewarded ad" option when `admob_status` is true and
    `admob_rewarded_id` is filled (it reads `/app/config` → `ads`).
 3. In AdMob → ad unit → **Server-side verification (SSV)**: set the callback URL to
-   `https://viralstoriesai.com/api/v1/ads/admob/ssv`. The app passes `user_id` + `custom_data={"episode_id":N}` as SSV
-   options, and only the verified callback unlocks the episode (`POST /episodes/{id}/unlock` with `method: ad` returns 422 by design).
-   The callback honours `rewards.daily_ad_unlock_limit` from the admin settings.
+   `https://viralstoriesai.com/api/v1/ads/admob/ssv`. The app requests a ticket from `POST /ads/ticket`, passes
+   `user_id` + `custom_data=<ticket>` as SSV options, then calls `POST /episodes/{id}/unlock {method:"ad", ticket}`.
+   The SSV callback redeems the ticket (unlock or task reward) and honours `rewards.daily_ad_unlock_limit`. When the
+   `ad_ssv_required` setting is on, an unlock without a rewarded ticket is rejected (422).
 4. Android needs the AdMob **app id** meta-data in `AndroidManifest.xml` before AdMob initialises:
 
    ```xml

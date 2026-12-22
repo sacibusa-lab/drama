@@ -1,39 +1,37 @@
 # ViralStories AI — Flutter app
 
-Android + iOS client for the ViralStories AI short-drama platform. It talks to the Laravel REST API
-documented in [`../MOBILE_API.md`](../MOBILE_API.md).
+Android + iOS client for the ViralStories AI short-drama platform. It speaks the same `/api/v1` contract as the
+original DrameReel app (see [`../MOBILE_API.md`](../MOBILE_API.md)) and ships the original app's imagery, fonts and
+translated copy (`/translations`, 9 languages).
 
-## Features in this build
+## Features
 
-- Bootstrap from `GET /api/v1/app/config` (branding, colours, feature flags, social/legal links).
-- Email sign-in and registration (with optional referral code), session persisted in
-  `SharedPreferences`, automatic restore + profile refresh, sign-out.
-- Home feed: categories, continue watching (with progress bars), featured / trending / latest rows.
-- Catalog: category lists and search (`GET /series`) with paging, series detail with episode grid,
-  lock badges, coin / rewarded-ad unlock flow and favourite toggle.
-- Player: signed stream URL playback, start event, progress report every 10 s and on exit.
-- My List and watch history tabs, profile (coins, VIP badge, referral code, email verification,
-  wallet / rewards / notifications shortcuts, legal + support links).
-- Wallet: coin balance, VIP badge, coin packages, membership plans, recent transactions, and the
-  full in-app purchase flow — `POST /checkout` → Google Play Billing / StoreKit purchase
-  (`in_app_purchase`) → `POST /payments/google-play|app-store/verify` → coins/VIP credited.
-  For web gateways (Paystack etc.) the returned `payment_url` is opened in the browser.
-- Earn Rewards: 7-day check-in streak with daily claim, reward tasks and the invite/referral code
-  with copy-to-clipboard.
-- Notifications: list with unread markers, open/mark read, mark all read (bell icon in the home
-  app bar and a Profile shortcut), plus FCM push registration (`POST /devices`) once Firebase is
-  configured in Admin → Settings → Push Notifications.
-- Accounts: forgot/reset password, edit profile (name, email, phone, avatar) and Google / Apple
-  sign-in when those providers are enabled in the admin settings.
-- Gates: maintenance screen (`app.maintenance_mode`) and force-update screen driven by
-  `update.version_code` / `update.force_update` from `/app/config`.
-- Branded launcher icons and dark splash screens for both platforms (regenerate with
-  `python3 tool/generate_brand_assets.py`, see below).
-
-## Requirements
-
-- Flutter 3.50+ (Dart 3.14+) — https://docs.flutter.dev/get-started/install
-- Android Studio (Android SDK) for Android builds; Xcode + CocoaPods for iOS builds.
+- **Bootstrap** — splash screen loading `/settings`, `/app-config`, `/languages`, `/translations`, maintenance screen,
+  force-update gate (compares `general.version_code` with the installed build number) and session restore.
+- **Auth** — email/username/phone + password sign-in, registration (welcome bonus + referral code), Google sign-in,
+  phone sign-in (Firebase), 6-digit email OTP verification, TOTP two-factor challenge, forgot/reset password.
+- **Home** — hero carousel, category chips, continue watching, `new_releases` / `popular` / featured genre / `premium` /
+  genre rows, coin chip, unread inbox badge, floating rewards button, reels entry.
+- **Catalog** — genres tab with per-genre sections and paged genre lists, search with trending + recent searches,
+  vertical reels feed (recommendations), series grid cards.
+- **Watch** — video player, episode switcher (30 per page), lock overlay with coin unlock / rewarded-ad unlock
+  (AdMob SSV ticket flow) / VIP upsell, like, watchlist toggle, share, report episode, auto next episode, watch
+  progress sync every 10 s, "you may also like".
+- **Library** — My List (paged), unlocked episodes, purchase history, continue watching (removable).
+- **Profile (Mine)** — header with coins + VIP banner, account edit (name/email/phone, avatar upload, account deletion),
+  watchlist / wallet / rewards / invite / inbox / unlocked / purchases / support / notifications / language / settings.
+- **Wallet** — coin packs, VIP tiers with promo pricing, payment provider sheet (Stripe, PayPal, Flutterwave, Razorpay,
+  Paystack, Google Play, App Store), `payments/checkout` → store billing (`in_app_purchase`) → `payments/*/verify`,
+  or web checkout in a WebView followed by order polling.
+- **Rewards** — 7-day check-in schedule, daily tasks (ad tasks via rewarded ads, link tasks via browser), available
+  coin summary; Invite friends with share sheet + redeem code.
+- **Inbox / Support** — inbox list (unread state, mark read, mark all, delete, deep links), support tickets with a
+  threaded conversation and replies.
+- **Account security** — devices list with sign-out per device / all other devices, TOTP 2FA setup, password change,
+  notification toggles.
+- **Push** — Firebase Messaging registration (`POST /device/push-token`) after sign-in.
+- **Branding** — original 68 images + 4 fonts (LexendDeca, Almarai, Galada, Montserrat); theme colours from
+  `/settings` (`primary_color`, `primary_color_to`).
 
 ## Run
 
@@ -44,14 +42,15 @@ flutter pub get
 # Android emulator / device against the local backend (10.0.2.2 reaches the host):
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 
-# iOS simulator against the local backend:
+# iOS simulator:
 flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 
-# Production build (default base URL is https://viralstoriesai.com/api/v1):
+# Production (defaults): API_BASE_URL=https://viralstoriesai.com/api/v1
 flutter run
 ```
 
-`API_BASE_URL` defaults to `https://viralstoriesai.com/api/v1`.
+The `X-App-Key` header defaults to the keys generated for this app
+(`--dart-define=APP_KEY_ANDROID=…`, `--dart-define=APP_KEY_IOS=…`); they must match `APP_API_KEYS` on the server.
 
 ## Tests & analysis
 
@@ -60,78 +59,36 @@ flutter analyze
 flutter test
 ```
 
-## Building an installable app
-
-Local builds need the platform toolchains:
+## Building
 
 ```bash
-# Android (Android Studio + Android SDK installed)
 flutter build apk --release --dart-define=API_BASE_URL=https://viralstoriesai.com/api/v1
-# -> build/app/outputs/flutter-apk/app-release.apk  (signed with the debug key until
-#    android/key.properties exists — see ../MOBILE_RELEASE.md §1)
-
-# iOS (macOS with Xcode + CocoaPods; requires an Apple Developer team for a device build)
 flutter build ipa --release --dart-define=API_BASE_URL=https://viralstoriesai.com/api/v1
 ```
 
-If you don't have the Android toolchain handy, the GitHub Actions workflow
-[`.github/workflows/mobile.yml`](../.github/workflows/mobile.yml) runs `flutter analyze` +
-`flutter test` and uploads a `viralstories-android-apk` artifact on every push that touches
-`mobile/` (it can also be triggered manually from the Actions tab). Before shipping to the Play
-Store, follow [`../MOBILE_RELEASE.md`](../MOBILE_RELEASE.md): release keystore, store products
-matching the coin/VIP package codes (`coins_*`, `vip_*`), receipt-verification settings, Firebase,
-AdMob (rewarded SSV callback) and Google/Apple sign-in setup.
-
-## Brand assets
-
-`tool/generate_brand_assets.py` (Pillow) renders the launcher icon and splash artwork for every
-Android density and iOS slot from the brand gradient:
-
-```bash
-python3 -m pip install pillow
-python3 tool/generate_brand_assets.py
-```
+Release signing, store products, receipt verification, Firebase, AdMob SSV, Google/Apple sign-in and the store
+checklist are documented in [`../MOBILE_RELEASE.md`](../MOBILE_RELEASE.md). The GitHub Actions workflow
+[`.github/workflows/mobile.yml`](../.github/workflows/mobile.yml) runs analyze + tests and uploads a release APK.
 
 ## Project layout
 
 ```
 lib/
-  main.dart                     entry point
-  app.dart                      MaterialApp, theme, auth gate, bottom navigation shell
+  main.dart                       entry point
+  app.dart                        MaterialApp.router + GoRouter table + theme
   core/
-    api_client.dart             Dio client, bearer token interceptor, ApiException
-    auth_controller.dart        Riverpod auth state + SharedPreferences persistence
-    app_config.dart             /app/config model
-    theme.dart                  brand colour theme + number/duration helpers
-    ads.dart                    rewarded ads (AdMob) with SSV options + poll timings
-    billing.dart                in-app purchase (Google Play / StoreKit) wrapper
-    push.dart                   Firebase Cloud Messaging registration
-    social_auth.dart            Google / Apple sign-in
-    version_gate.dart           maintenance + force-update helpers
-  models/                       AppUser, Series, Episode, SeriesDetail, HomeFeed, ...
-  services/api_service.dart     typed wrapper around every v1 endpoint
+    api_client.dart               Dio client: X-App-Key / X-App-Platform / bearer, ApiException
+    api_service.dart              typed wrapper for every /api/v1 endpoint
+    models.dart                   API models (user, series, home, watch, wallet, rewards, inbox, …)
+    state.dart                    Riverpod providers: session, settings, app-config, languages, translations, l10n
+    theme.dart                    brand theme from /settings colours
+    ads.dart                      rewarded ads (AdMob) with SSV options
+    billing.dart                  in-app purchase wrapper (Google Play / StoreKit)
+    push.dart                     Firebase Messaging registration
+    social_auth.dart              Google sign-in
+    format.dart                   number / money / duration / date helpers
   features/
-    auth/                       login (email/phone/social), register, forgot/reset, edit profile
-    home/                       home feed
-    catalog/                    series list (paging/search) + series detail with unlock flow
-    player/                     video player + progress reporting
-    library/                    my list + watch history
-    profile/                    account summary, shortcuts, legal links, sign out
-    wallet/                     coin packs, VIP plans, purchases, transactions
-    rewards/                    check-in streak, tasks, invite/referral
-    notifications/              notification list
-    gates/                      maintenance + force-update screens
-  widgets/                      poster card, section row
-tool/generate_brand_assets.py   icon + splash generator (Pillow)
+    splash/ shell/ home/ genres/ search/ reels/ watch/ my_list/ profile/ wallet/ rewards/ referral/ inbox/ support/ auth/ legal/
+  widgets/ui.dart                 shared cards, empty/error/loading states, pill tabs
+tool/generate_brand_assets.py     launcher icon + splash generator (Pillow)
 ```
-
-## Android / iOS notes
-
-- `android/app/src/main/res/xml/network_security_config.xml` allows cleartext HTTP only for
-  `10.0.2.2`, `localhost` and `127.0.0.1`, so production traffic stays HTTPS-only.
-- Android app id / iOS bundle id: `com.viralstoriesai.viralstories`.
-- Push notifications (FCM), Google/Apple sign-in, rewarded-ad unlocks (AdMob SSV) and store
-  purchases are wired end-to-end; they activate as soon as the matching values are saved in the
-  admin Settings (see [`../MOBILE_RELEASE.md`](../MOBILE_RELEASE.md) §3–§6).
-- Icon/splash colours live in `tool/generate_brand_assets.py`; Android splash background is
-  `res/values/colors.xml` → `splash_background`, iOS uses the same colour in `LaunchScreen.storyboard`.
