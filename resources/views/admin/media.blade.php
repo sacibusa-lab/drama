@@ -21,8 +21,8 @@
         openPlayVideo: false,
         selectedFolders: [],
         selectedFiles: [],
-        allFolderIds: @js($allFolderIds),
-        allFileIds: @js($allFileIds),
+        allFolderIds: {{ json_encode($allFolderIds) }},
+        allFileIds: {{ json_encode($allFileIds) }},
         get totalSelected() {
             return this.selectedFolders.length + this.selectedFiles.length;
         },
@@ -82,17 +82,19 @@
                     while ($crumb) { array_unshift($crumbChain, $crumb); $crumb = $crumb->parent_id ? \App\Models\MediaFolder::find($crumb->parent_id) : null; }
                 @endphp
                 @foreach($crumbChain as $crumbFolder)
-                <i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
-                @if($loop->last)
-                <span class="font-semibold text-slate-900 dark:text-zinc-100">{{ $crumbFolder->name }}</span>
-                @else
-                <a href="{{ url('/media?folder_id=' . $crumbFolder->id) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium">{{ $crumbFolder->name }}</a>
-                @endif
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                <a href="{{ url('/media?folder_id=' . $crumbFolder->id) }}" class="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium last:font-bold last:text-slate-800 dark:last:text-zinc-200"> {{ $crumbFolder->name }} </a>
                 @endforeach
                 @endif
             </div>
 
             <div class="flex flex-wrap gap-2 sm:flex-nowrap sm:items-center sm:justify-end w-full sm:w-auto">
+                @if($currentFolder)
+                <button type="button" class="inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors rounded-md focus:outline-none focus-visible:ring-[3px] focus-visible:ring-zinc-400/50 disabled:opacity-50 disabled:pointer-events-none h-9 px-4 py-2 text-sm gap-2 bg-zinc-100 hover:bg-zinc-200/80 text-zinc-900 dark:bg-zinc-800 dark:hover:bg-zinc-700/80 dark:text-zinc-50 shadow-xs border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-zinc-800 dark:text-zinc-300 w-full sm:w-auto whitespace-nowrap justify-center" @click="$dispatch('open-sync-series')">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>Sync to Series</span>
+                </button>
+                @endif
                 <button type="button" class="inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors rounded-md focus:outline-none focus-visible:ring-[3px] focus-visible:ring-zinc-400/50 disabled:opacity-50 disabled:pointer-events-none h-9 px-4 py-2 text-sm gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 w-full sm:w-auto whitespace-nowrap justify-center" @click="$dispatch('open-create-folder')">
         <i data-lucide="folder-plus" class="w-4 h-4"></i>        <span>New Folder</span>
     </button>
@@ -110,12 +112,17 @@
         <!-- Folder Header info & Directory Search -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-zinc-800/80">
             <div>
+                @if($currentFolder)
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100"> {{ $currentFolder->name }} </h1>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1"> Managing items inside {{ $currentFolder->name }} </p>
+                @else
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-100">
                     Media &amp; File Storage
                 </h1>
                 <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1">
                     Upload images, episode clips, banners, and digital assets.
                 </p>
+                @endif
             </div>
 
             <!-- Search Input Form -->
@@ -129,6 +136,11 @@
                     placeholder="Search in this directory..."
                     class="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs"
                 />
+                @if($search !== '')
+                <a href="{{ url('/media?folder_id=' . $folderId) }}" class="absolute right-2.5 p-0.5 text-slate-400 hover:text-slate-650 transition-colors">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </a>
+                @endif
             </form>
         </div>
 
@@ -249,67 +261,60 @@
             <div>
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Files</h3>
                 @if($files->isNotEmpty())
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                     @foreach($files as $file)
                     @php
-                        $isVideo = str_starts_with((string) $file->mime_type, 'video') || in_array(strtolower(pathinfo($file->name, PATHINFO_EXTENSION)), ['mp4', 'mov', 'webm', 'mkv', 'm4v'], true);
-                        $isImage = str_starts_with((string) $file->mime_type, 'image') || in_array(strtolower(pathinfo($file->name, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'], true);
-                        $fileUrl = asset('storage/' . $file->path);
+                        $ext = strtolower(pathinfo($file->name, PATHINFO_EXTENSION));
+                        $isImage = str_starts_with((string) $file->mime_type, 'image') || in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'], true);
+                        $isVideo = str_starts_with((string) $file->mime_type, 'video') || in_array($ext, ['mp4', 'mov', 'webm', 'mkv', 'm4v'], true);
+                        $mime = $file->mime_type ?: ($isVideo ? 'video/mp4' : ($isImage ? 'image/' . $ext : 'application/octet-stream'));
+                        $icon = $isVideo ? 'video' : ($isImage ? 'image' : 'file');
+                        $streamUrl = media_stream_url($file->path);
                     @endphp
-                    <div class="linear-card linear-card-hover p-3 group relative space-y-2">
-                        <div
-                            :class="selectedFiles.includes({{ $file->id }}) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'"
-                            class="absolute top-1.5 left-1.5 z-10 transition-opacity"
-                        >
-                            <input
-                                type="checkbox"
-                                :checked="selectedFiles.includes({{ $file->id }})"
-                                @click.stop="toggleFile({{ $file->id }})"
-                                class="rounded border-slate-300 dark:border-zinc-850 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer"
-                            />
+                    <div class="linear-card linear-card-hover p-3 flex flex-col justify-between group relative">
+                        <!-- File Selection Checkbox -->
+                        <div :class="selectedFiles.includes({{ $file->id }}) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'" class="absolute top-2 left-2 z-10 transition-opacity" >
+                            <input type="checkbox" :checked="selectedFiles.includes({{ $file->id }})" @click="toggleFile({{ $file->id }})" class="rounded border-slate-300 dark:border-zinc-800 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer" />
                         </div>
-                        <div class="relative w-full h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 flex items-center justify-center">
+                        <div class="aspect-square rounded-lg bg-slate-50 dark:bg-zinc-950 overflow-hidden flex items-center justify-center relative border border-slate-100 dark:border-zinc-900">
                             @if($isImage)
-                            <img src="{{ $fileUrl }}" class="w-full h-full object-cover" />
-                            @elseif($isVideo)
-                            <video src="{{ $fileUrl }}" class="w-full h-full object-cover" muted preload="metadata"></video>
-                            <button
-                                type="button"
-                                @click="videoUrl = @js($fileUrl); videoName = @js($file->name); openPlayVideo = true;"
-                                class="absolute inset-0 flex items-center justify-center bg-black/30 hover:bg-black/40 transition-colors"
-                            >
-                                <span class="w-9 h-9 rounded-full bg-white/90 text-zinc-900 flex items-center justify-center shadow">
-                                    <i data-lucide="play" class="w-4 h-4 fill-current"></i>
-                                </span>
-                            </button>
+                            <img src="{{ $streamUrl }}" class="w-full h-full object-cover" />
                             @else
-                            <i data-lucide="file" class="w-7 h-7 text-slate-300"></i>
+                            <div class="text-center p-4">
+                                <div class="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto mb-2 border border-indigo-100 dark:border-indigo-900/30">
+                                    <i data-lucide="{{ $icon }}" class="w-6 h-6"></i>
+                                </div>
+                                <span class="text-[9px] font-mono uppercase text-slate-400 block truncate max-w-[120px]" title="{{ $mime }}">{{ $mime }}</span>
+                            </div>
                             @endif
                         </div>
-                        <div class="flex items-start justify-between gap-2 pl-3">
-                            <div class="min-w-0">
-                                <div class="text-xs font-bold text-slate-900 dark:text-zinc-100 truncate" title="{{ $file->name }}">{{ $file->name }}</div>
-                                <div class="text-[10px] text-slate-400">{{ $fmtBytes($file->size) }}</div>
+                        <div class="mt-3">
+                            <div class="text-xs font-semibold text-slate-900 dark:text-zinc-100 truncate" title="{{ $file->name }}">{{ $file->name }}</div>
+                            <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1">
+                                <span>{{ $fmtBytes($file->size) }}</span>
+                                <span>{{ $file->created_at?->format('M d') }}</span>
                             </div>
-                            <div class="relative" x-data="{ open: false }">
-                                <button @click.prevent="open = !open" class="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200">
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between relative" x-data="{ open: false }">
+                            <button type="button" onclick="navigator.clipboard.writeText('{{ $streamUrl }}'); alert('URL copied to clipboard!');" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1" >
+                                <i data-lucide="copy" class="w-3 h-3"></i> Copy Link
+                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" @click="videoUrl = '{{ $streamUrl }}'; videoName = '{{ $file->name }}'; openPlayVideo = true;" class="p-1.5 text-indigo-650 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 rounded-lg transition-colors flex items-center" title="Play Video" >
+                                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                                </button>
+                                <!-- Actions Dropdown -->
+                                <button @click.prevent="open = !open" class="p-1 text-slate-400 hover:text-slate-650 dark:hover:text-zinc-250">
                                     <i data-lucide="more-vertical" class="w-4 h-4"></i>
                                 </button>
-                                <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-1 w-32 bg-white dark:bg-zinc-900 rounded-lg shadow-lg border border-slate-200 dark:border-zinc-800 z-10 py-1 text-xs">
-                                    <button
-                                        @click="renameFileId = '{{ $file->id }}'; renameFileName = @js(pathinfo($file->name, PATHINFO_FILENAME)); $dispatch('open-rename-file'); open = false;"
-                                        class="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/50 flex items-center gap-2 text-slate-700 dark:text-zinc-300"
-                                    >
-                                        <i data-lucide="edit-2" class="w-3.5 h-3.5"></i> Rename
-                                    </button>
-                                    <button
-                                        type="button"
-                                        @click="confirmDelete('{{ url('/media/' . $file->id) }}', 'file', @js($file->name)); open = false;"
-                                        class="w-full text-left px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center gap-2 text-rose-600 dark:text-rose-400"
-                                    >
-                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
-                                    </button>
-                                </div>
+                            </div>
+                            <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 bottom-8 mt-1 w-32 bg-white dark:bg-zinc-900 rounded-lg shadow-lg border border-slate-200 dark:border-zinc-800 z-20 py-1 text-xs">
+                                <button type="button" @click="renameFileId = '{{ $file->id }}'; renameFileName = '{{ pathinfo($file->name, PATHINFO_FILENAME) }}'; $dispatch('open-rename-file'); open = false;" class="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/50 flex items-center gap-2 text-slate-700 dark:text-zinc-300 font-medium" >
+                                    <i data-lucide="edit-2" class="w-3.5 h-3.5"></i> Rename
+                                </button>
+                                <button type="button" @click="confirmDelete('{{ url('/media/' . $file->id) }}', 'file', '{{ $file->name }}'); open = false;" class="w-full text-left px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center gap-2 text-rose-600 dark:text-rose-450 font-medium" >
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -334,6 +339,7 @@
                     @csrf
                     <input type="hidden" name="parent_id" value="{{ $folderId }}" />
 
+                    @if(!$currentFolder)
                     <div class="relative">
                         <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Search & Choose Short Drama Series</label>
                         <div class="relative">
@@ -360,7 +366,7 @@
                             </template>
                         </div>
                     </div>
-
+                    @endif
                     <div>
                         <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Folder Name *</label>
                         <input
@@ -754,11 +760,251 @@
             </div>
         </div>
 
-        <!-- SYNC FOLDER TO SERIES MODAL -->
+<!-- SYNC FOLDER TO SERIES MODAL -->
+@if($currentFolder)
+                <div x-data="{ 
+            open: false,
+            selectedSeriesId: '',
+            searchQuery: '',
+            showDropdown: false,
+            series: window.seriesListData || [],
+            files: [],
+            loading: false,
+            errorMessage: '',
+            diagnostics: null,
+            hasScanned: false,
+
+            init() {
+                // Auto match folder name to series
+                const currentFolderName = '{{ $currentFolder?->name ?? '' }}';
+                const matched = this.series.find(s => s.title.toLowerCase() === currentFolderName.toLowerCase() || s.title.toLowerCase().includes(currentFolderName.toLowerCase()));
+                if (matched) {
+                    this.selectedSeriesId = matched.id;
+                    this.searchQuery = matched.title;
+                    this.scanFolder();
+                }
+            },
+
+            get filteredSeries() {
+                if (!this.searchQuery) return this.series;
+                return this.series.filter(s => s.title.toLowerCase().includes(this.searchQuery.toLowerCase()));
+            },
+
+            scanFolder() {
+                if (!this.selectedSeriesId) return;
+                this.loading = true;
+                this.errorMessage = '';
+                this.diagnostics = null;
+                this.files = [];
+                this.hasScanned = false;
+                
+                const folderId = '{{ $folderId }}';
+                const url = '/media/folders/__FOLDER_ID__/scan'.replace('__FOLDER_ID__', folderId) + '?series_id=' + this.selectedSeriesId;
+                
+                fetch(url)
+                    .then(res => {
+                        if (!res.ok) {
+                            throw new Error('HTTP Error ' + res.status + ': ' + res.statusText);
+                        }
+                        return res.json();
+                    })
+                    .then(data => {
+                        this.diagnostics = data.diagnostics || null;
+                        const fileList = data.files || [];
+                        this.files = fileList.map(f => ({
+                            name: f.name,
+                            file_path: f.file_path,
+                            episode_number: f.episode_number,
+                            quality: '1080p',
+                            selected: !f.is_imported,
+                            is_imported: f.is_imported
+                        }));
+                        this.loading = false;
+                        this.hasScanned = true;
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        this.errorMessage = err.message || 'Failed to scan folder.';
+                        this.loading = false;
+                        this.hasScanned = true;
+                    });
+            }
+        }" x-show="open" @open-sync-series.window="open = true" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto" @keydown.escape.window="open = false; files = [];">
+            <div class="w-full max-w-3xl min-h-[280px] bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-zinc-800 p-6 space-y-4 my-8" @click.outside="open = false; files = [];">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-zinc-100 uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="refresh-cw" class="w-5 h-5 text-indigo-650 animate-spin"></i>
+                        Sync Folder to Series Episodes
+                    </h3>
+                    <button type="button" @click="open = false; files = [];" class="text-slate-400 hover:text-slate-650"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Search & Choose Series -->
+                    <div class="relative">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Target Short Drama Series</label>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <div class="relative flex items-center">
+                                    <i data-lucide="search" class="absolute left-3 w-3.5 h-3.5 text-slate-400 pointer-events-none"></i>
+                                    <input 
+                                        type="text" 
+                                        placeholder="Type to search series..." 
+                                        x-model="searchQuery"
+                                        @focus="showDropdown = true"
+                                        @click.outside="showDropdown = false"
+                                        class="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500"
+                                    />
+                                </div>
+                                <div x-show="showDropdown && filteredSeries.length > 0" class="absolute left-0 right-0 mt-1 max-h-40 overflow-y-auto bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg shadow-lg z-35 py-1 text-xs divide-y divide-slate-100/50 dark:divide-zinc-800/40">
+                                    <template x-for="s in filteredSeries" :key="s.id">
+                                        <button 
+                                            type="button" 
+                                            @click="selectedSeriesId = s.id; searchQuery = s.title; showDropdown = false; scanFolder();"
+                                            class="w-full text-left px-3 py-2 hover:bg-indigo-50/50 hover:text-indigo-650 dark:hover:bg-indigo-950/20 dark:hover:text-indigo-400 text-slate-700 dark:text-zinc-300 transition-colors flex items-center gap-2 font-medium"
+                                        >
+                                            <i data-lucide="film" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                            <span x-text="s.title"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            <button type="button" @click="scanFolder()" :disabled="!selectedSeriesId" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors shrink-0">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="loading ? 'animate-spin' : ''"></i> Scan Folder
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Error Alert -->
+                    <div x-show="errorMessage" class="p-3.5 bg-rose-50 border border-rose-250 rounded-lg text-rose-700 text-xs font-semibold flex items-start gap-2" x-cloak>
+                        <i data-lucide="alert-circle" class="w-4 h-4 mt-0.5 shrink-0"></i>
+                        <div>
+                            <div>Scan Failed:</div>
+                            <div class="font-mono text-[10px] mt-1 text-rose-600" x-text="errorMessage"></div>
+                        </div>
+                    </div>
+
+                    <!-- Loader -->
+                    <div x-show="loading" class="py-8 text-center" x-cloak>
+                        <i data-lucide="loader-2" class="w-8 h-8 text-indigo-500 animate-spin mx-auto"></i>
+                        <p class="text-xs text-slate-400 mt-2">Scanning folder for video assets...</p>
+                    </div>
+
+                    <!-- Import Form -->
+                    <form method="POST" :action="`{{ url('/series') }}/${selectedSeriesId}/episodes/import`" x-show="files.length > 0 && !loading" class="space-y-4" x-cloak>
+                        @csrf                        <div class="border border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden max-h-80 overflow-y-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead class="bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <tr>
+                                        <th class="px-4 py-3 w-12 text-center">Sync</th>
+                                        <th class="px-4 py-3">File Name</th>
+                                        <th class="px-4 py-3 w-32">Status</th>
+                                        <th class="px-4 py-3 w-28">Episode No.</th>
+                                        <th class="px-4 py-3 w-32">Quality</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800/60 font-medium text-slate-700 dark:text-zinc-300">
+                                    <template x-for="(file, index) in files" :key="index">
+                                        <tr class="hover:bg-slate-50/50 dark:hover:bg-zinc-800/30" :class="!file.selected ? 'opacity-60 bg-slate-50/30 dark:bg-zinc-900/10' : ''">
+                                            <td class="px-4 py-2.5 text-center">
+                                                <input 
+                                                    type="checkbox" 
+                                                    x-model="file.selected" 
+                                                    :disabled="file.is_imported"
+                                                    class="rounded border-slate-350 dark:border-zinc-800 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                                />
+                                            </td>
+                                            <td class="px-4 py-2.5 truncate max-w-xs font-mono text-[11px]" :class="!file.selected ? 'line-through text-slate-400' : ''" x-text="file.name"></td>
+                                            <td class="px-4 py-2.5">
+                                                <span x-show="file.is_imported" class="px-2 py-0.5 text-[9px] bg-slate-100 dark:bg-zinc-800 text-slate-450 dark:text-zinc-500 rounded font-semibold" x-cloak>Imported</span>
+                                                <span x-show="!file.is_imported" class="px-2 py-0.5 text-[9px] bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 rounded font-semibold" x-cloak>New</span>
+                                            </td>
+                                            <td class="px-4 py-2.5">
+                                                <input 
+                                                    type="hidden" 
+                                                    :name="file.selected ? `episodes[${index}][file_path]` : ''" 
+                                                    :value="file.file_path" 
+                                                />
+                                                <input 
+                                                    type="number" 
+                                                    :name="file.selected ? `episodes[${index}][episode_number]` : ''" 
+                                                    x-model.number="file.episode_number" 
+                                                    :required="file.selected" 
+                                                    :disabled="!file.selected"
+                                                    class="w-20 px-2 py-1 text-center bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg font-bold disabled:opacity-50 disabled:bg-slate-100"
+                                                />
+                                            </td>
+                                            <td class="px-4 py-2.5">
+                                                <select 
+                                                    :name="file.selected ? `episodes[${index}][quality]` : ''" 
+                                                    x-model="file.quality"
+                                                    :disabled="!file.selected"
+                                                    class="w-full px-2 py-1 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs disabled:opacity-50"
+                                                >
+                                                    <option value="360p">360p</option>
+                                                    <option value="480p">480p</option>
+                                                    <option value="720p">720p</option>
+                                                    <option value="1080p">1080p</option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                            <button type="button" class="inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors rounded-md focus:outline-none focus-visible:ring-[3px] focus-visible:ring-zinc-400/50 disabled:opacity-50 disabled:pointer-events-none h-9 px-4 py-2 text-sm gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300" @click="open = false; files = [];">
+                <span>Cancel</span>
+    </button>
+                            <button type="submit" class="inline-flex items-center justify-center whitespace-nowrap font-medium transition-colors rounded-md focus:outline-none focus-visible:ring-[3px] focus-visible:ring-zinc-400/50 disabled:opacity-50 disabled:pointer-events-none h-9 px-4 py-2 text-sm gap-2 bg-zinc-900 hover:bg-zinc-900/90 text-zinc-50 dark:bg-zinc-50 dark:hover:bg-zinc-50/90 dark:text-zinc-900 shadow-xs">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i>        <span>Sync Selected Episodes</span>
+    </button>
+                        </div>
+                    </form>
+
+                    <!-- Empty state -->
+                    <div x-show="hasScanned && files.length === 0 && !loading && selectedSeriesId && !errorMessage" class="p-8 border border-dashed border-slate-200 dark:border-zinc-850 rounded-xl text-center" x-cloak>
+                        <i data-lucide="video-off" class="w-8 h-8 text-slate-350 mx-auto mb-2"></i>
+                        <h4 class="text-xs font-semibold text-slate-650 dark:text-zinc-400">No video files found in this folder</h4>
+                        <p class="text-[10px] text-slate-450 mt-1">Upload .mp4, .mkv, or .mov files to this storage folder and scan again.</p>
+
+                        <!-- Diagnostics Details -->
+                        <div class="mt-6 p-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800/80 rounded-xl space-y-3 text-xs text-left max-w-xl mx-auto" x-show="diagnostics" x-cloak>
+                            <div class="font-bold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5 border-b border-slate-200/50 dark:border-zinc-800 pb-1.5">
+                                <i data-lucide="info" class="w-4 h-4 text-indigo-550 animate-bounce"></i>
+                                Scan Diagnostics Report
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                                <div>Folder Name: <span class="font-semibold text-slate-800 dark:text-zinc-200" x-text="diagnostics?.folder_name"></span></div>
+                                <div>Folder ID: <span class="font-semibold text-slate-800 dark:text-zinc-200" x-text="diagnostics?.folder_id"></span></div>
+                                <div>Total Files Found: <span class="font-semibold text-slate-800 dark:text-zinc-200" x-text="diagnostics?.total_files_count"></span></div>
+                                <div>Video Matches: <span class="font-semibold text-slate-800 dark:text-zinc-200" x-text="diagnostics?.matched_count"></span></div>
+                            </div>
+                            
+                            <template x-if="diagnostics && diagnostics.ignored_files && diagnostics.ignored_files.length > 0">
+                                <div class="space-y-1.5 pt-2 border-t border-slate-200/50 dark:border-zinc-800">
+                                    <div class="font-bold text-[10px] text-slate-400 uppercase tracking-wider">Non-Video Files Ignored (Up to 10 items):</div>
+                                    <div class="max-h-24 overflow-y-auto space-y-1 font-mono text-[10px] text-slate-400">
+                                        <template x-for="f in diagnostics.ignored_files">
+                                            <div class="flex justify-between border-b border-slate-100 dark:border-zinc-900 pb-0.5 last:border-b-0">
+                                                <span class="truncate pr-4" x-text="f.name"></span>
+                                                <span class="shrink-0 text-indigo-500 dark:text-indigo-400" x-text="'MIME: ' + f.mime_type"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+@endif
     </div>
 
     <script>
-        window.seriesListData = @js($seriesListData);
+        window.seriesListData = @js($seriesListData, JSON_UNESCAPED_UNICODE);
 
         function createFolderForm(seriesList) {
             return {

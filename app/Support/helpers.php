@@ -111,6 +111,19 @@ if (!function_exists('mask_email')) {
     }
 }
 
+if (!function_exists('media_stream_url')) {
+    // Signed, time-limited stream URL for media manager files.
+    function media_stream_url(string $path, ?int $uid = null, int $ttl = 3600): string
+    {
+        $expires = time() + $ttl;
+        $uid = $uid ?? (int) (auth()->id() ?? 0);
+        $sig = hash_hmac('sha256', $path . '|' . $expires . '|' . $uid, config('app.key'));
+        return url('/video-stream') . '?' . http_build_query([
+            'expires' => $expires, 'path' => $path, 'uid' => $uid, 'signature' => $sig,
+        ]);
+    }
+}
+
 if (!function_exists('email_visible')) {
     // The demo accounts are published on the login screen, so their emails are never masked.
     function email_visible(?\App\Models\User $user): bool

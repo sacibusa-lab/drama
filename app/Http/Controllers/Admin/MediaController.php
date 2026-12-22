@@ -46,7 +46,7 @@ class MediaController extends Controller
                 'languages' => $s->languages ?? [],
                 'genres' => $s->categories->pluck('name')->values()->all(),
                 'genres_ar_map' => [],
-                'plot_tags' => $s->plot_tags ?? [],
+                'plot_tags' => $s->plot_tags,
                 'meta_title' => $s->meta_title,
                 'meta_title_ar' => null,
                 'meta_keywords' => $s->meta_keywords,

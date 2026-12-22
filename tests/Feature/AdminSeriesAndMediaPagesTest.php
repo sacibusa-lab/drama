@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\MediaFile;
 use App\Models\MediaFolder;
 use App\Models\Series;
 use App\Models\User;
@@ -113,6 +114,90 @@ class AdminSeriesAndMediaPagesTest extends TestCase
             ->assertSee('Update Series')
             ->assertSee('name="redirect_to" value="/series"', false)
             ->assertSee('Editable Drama - Watch Drama Online | DrameReel');
+    }
+
+    public function test_media_folder_view_renders_demo_file_cards_breadcrumbs_and_sync_modal(): void
+    {
+        $admin = $this->makeAdmin();
+        $folder = MediaFolder::create(['name' => 'Drama Test']);
+        $file = MediaFile::create([
+            'media_folder_id' => $folder->id,
+            'name' => 'episode_19.mp4',
+            'path' => 'media/' . $folder->id . '/episode_19.mp4',
+            'mime_type' => 'video/mp4',
+            'size' => 4571791,
+        ]);
+        $this->makeSeries('Beneath the Hypnosis');
+
+        $response = $this->actingAs($admin)->get('/media?folder_id=' . $folder->id);
+
+        $response->assertOk()
+            ->assertSee('chevron-right" class="w-3.5 h-3.5"', false)
+            ->assertSee('last:font-bold last:text-slate-800 dark:last:text-zinc-200"> Drama Test </a>', false)
+            ->assertSee('@click="$dispatch(\'open-sync-series\')"', false)
+            ->assertSee('<span>Sync to Series</span>', false)
+            ->assertSee('> Drama Test </h1>', false)
+            ->assertSee('Managing items inside Drama Test')
+            ->assertSee('grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4', false)
+            ->assertSee('<!-- File Selection Checkbox -->', false)
+            ->assertSee(':checked="selectedFiles.includes(' . $file->id . ')"', false)
+            ->assertSee('aspect-square rounded-lg bg-slate-50 dark:bg-zinc-950 overflow-hidden', false)
+            ->assertSee('data-lucide="video" class="w-6 h-6"', false)
+            ->assertSee('title="video/mp4">video/mp4</span>', false)
+            ->assertSee('episode_19.mp4')
+            ->assertSee('4.36 MB')
+            ->assertSee("navigator.clipboard.writeText('" . url('/video-stream') . '?expires=', false)
+            ->assertSee("alert('URL copied to clipboard!');", false)
+            ->assertSee('title="Play Video"', false)
+            ->assertSee('text-indigo-650 hover:text-indigo-500', false)
+            ->assertSee("renameFileName = 'episode_19'", false)
+            ->assertSee("confirmDelete('" . url('/media/' . $file->id) . "', 'file', 'episode_19.mp4')", false)
+            // sync-to-series modal
+            ->assertSee('Sync Folder to Series Episodes')
+            ->assertSee('Target Short Drama Series')
+            ->assertSee('Scan Folder')
+            ->assertSee('Sync Selected Episodes')
+            ->assertSee('Scan Diagnostics Report')
+            ->assertSee('No video files found in this folder')
+            ->assertSee("const currentFolderName = 'Drama Test';", false)
+            ->assertSee("const folderId = '" . $folder->id . "';", false)
+            ->assertSee('@open-sync-series.window="open = true"', false);
+    }
+
+    public function test_media_sync_modal_is_only_rendered_inside_a_folder_and_search_has_clear_link(): void
+    {
+        $admin = $this->makeAdmin();
+        MediaFolder::create(['name' => 'Drama Test']);
+
+        $this->actingAs($admin)->get('/media')
+            ->assertOk()
+            ->assertSee('<!-- SYNC FOLDER TO SERIES MODAL -->', false)
+            ->assertDontSee('Sync Folder to Series Episodes')
+            ->assertDontSee('$dispatch(\'open-sync-series\')', false)
+            ->assertSee('Media &amp; File Storage', false);
+
+        $this->actingAs($admin)->get('/media?search=zz')
+            ->assertOk()
+            ->assertSee('value="zz"', false)
+            ->assertSee('href="' . url('/media?folder_id=') . '"', false)
+            ->assertSee('data-lucide="x" class="w-3.5 h-3.5"', false);
+    }
+
+    public function test_media_stream_url_is_signed_and_rejects_tampering(): void
+    {
+        $url = media_stream_url('media/5/episode_1.mp4', 1);
+        $query = [];
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertSame('media/5/episode_1.mp4', $query['path']);
+        $this->assertSame('1', (string) $query['uid']);
+        $this->assertSame(
+            hash_hmac('sha256', $query['path'] . '|' . $query['expires'] . '|' . $query['uid'], config('app.key')),
+            $query['signature']
+        );
+
+        $this->get('/video-stream?expires=' . $query['expires'] . '&path=' . urlencode($query['path']) . '&uid=1&signature=bad')
+            ->assertForbidden();
     }
 
     public function test_media_manager_renders_folders_and_modals(): void
