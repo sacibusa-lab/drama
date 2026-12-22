@@ -383,38 +383,6 @@ class DatabaseSeeder extends Seeder
         // Demo user favorites / history / unlocks
         $favs = [11, 12, 17];
         foreach ($favs as $sid) DB::table('favorites')->insertOrIgnore(['user_id' => 54, 'series_id' => $sid, 'created_at' => $now, 'updated_at' => $now]);
-        $hist = [
-            ['slug' => 'beneath-the-hypnosis', 'ep' => 1, 'progress' => 69, 'days' => 2],
-            ['slug' => 'shadow-reborn', 'ep' => 1, 'progress' => 8, 'days' => 2],
-            ['slug' => 'life-story-rewrote', 'ep' => 7, 'progress' => 13, 'days' => 2],
-            ['slug' => 'love-lies-latte', 'ep' => 4, 'progress' => 72, 'days' => 3],
-            ['slug' => 'when-the-wolf-fell-in-love', 'ep' => 17, 'progress' => 7, 'days' => 7],
-            ['slug' => 'lost-in-goodbyes', 'ep' => 19, 'progress' => 100, 'days' => 7],
-            ['slug' => 'eclipse-of-souls', 'ep' => 1, 'progress' => 70, 'days' => 8],
-            ['slug' => 'the-heiress-and-the-tailor-king', 'ep' => 9, 'progress' => 6, 'days' => 9],
-            ['slug' => 'lunas-verdict-the-sacrificed-wolf-queen', 'ep' => 2, 'progress' => 45, 'days' => 21],
-            ['slug' => 'when-we-meet-again', 'ep' => 2, 'progress' => 48, 'days' => 21],
-        ];
-        foreach ($hist as $h) {
-            $sid = $seriesIdBySlug[$h['slug']] ?? null;
-            if (!$sid) continue;
-            $epId = DB::table('episodes')->where('series_id', $sid)->where('number', $h['ep'])->value('id');
-            $dur = 180000;
-            DB::table('watch_histories')->insertOrIgnore([
-                'user_id' => 54, 'series_id' => $sid, 'episode_id' => $epId,
-                'progress_ms' => (int)round($dur * $h['progress'] / 100), 'duration_ms' => $dur,
-                'watched_at' => now()->subDays($h['days']), 'created_at' => now()->subDays($h['days']), 'updated_at' => now()->subDays($h['days']),
-            ]);
-        }
-        // Coin unlocks for When the Wolf Fell in Love episodes 18..67
-        $wolfId = $seriesIdBySlug['when-the-wolf-fell-in-love'] ?? 18;
-        $unlockEps = DB::table('episodes')->where('series_id', $wolfId)->where('number', '>=', 18)->get();
-        $unlockRows = [];
-        foreach ($unlockEps as $e) {
-            $unlockRows[] = ['user_id' => 54, 'episode_id' => $e->id, 'method' => 'coins', 'coins_spent' => 20, 'created_at' => Carbon::parse('2026-09-27 10:54:00'), 'updated_at' => Carbon::parse('2026-09-27 10:54:00')];
-        }
-        foreach (array_chunk($unlockRows, 50) as $chunk) DB::table('episode_unlocks')->insertOrIgnore($chunk);
-
         // Analytics demo dataset (favorites, viewers, in-range unlocks and episode starts)
         $analyticsUsers = [54, 172, 171, 170, 169, 168, 167, 166, 165, 72, 71, 70, 69, 68, 66, 65, 64];
         $favTargets = [9 => 2, 17 => 5, 12 => 5, 13 => 1, 14 => 5, 16 => 4, 18 => 4, 10 => 2, 11 => 4, 15 => 6];
@@ -431,68 +399,56 @@ class DatabaseSeeder extends Seeder
                 $idx++;
             }
         }
-        $viewerSets = [
-            9 => [54, 172, 171, 170, 169],
-            17 => [54, 172, 171, 170, 169, 168, 167, 166, 165, 72, 71],
-            12 => [54, 172, 171, 170],
-            13 => [54, 70, 69],
-            14 => [54, 168, 167, 70, 68],
-            16 => [54, 172, 171, 166, 165, 69, 66, 65],
-            18 => [54, 172, 170, 169, 72, 71, 68, 64],
-            10 => [54, 70, 69, 68],
-            11 => [54, 171, 169, 166, 69, 65],
-            15 => [54, 168, 165, 72, 66],
-        ];
-        foreach ($viewerSets as $sid => $users) {
-            $firstEp = DB::table('episodes')->where('series_id', $sid)->orderBy('number')->value('id');
-            foreach ($users as $i => $uid) {
-                if ($uid === 54) continue;
-                if (!DB::table('users')->where('id', $uid)->exists()) continue;
-                $watched = now()->subDays(($i % 20) + 1);
-                DB::table('watch_histories')->insertOrIgnore([
-                    'user_id' => $uid, 'series_id' => $sid, 'episode_id' => $firstEp,
-                    'progress_ms' => 45000, 'duration_ms' => 180000,
-                    'watched_at' => $watched, 'created_at' => $watched, 'updated_at' => $watched,
-                ]);
-            }
+        // Analytics events reconstructed from the demo site (unlocks, starts, watch history)
+        $events = $this->data('analytics_events.json');
+        $episodeIdMap = DB::table('episodes')->get(['id', 'series_id', 'number'])
+            ->mapWithKeys(fn ($e) => [$e->series_id . ':' . $e->number => $e->id])->all();
+        $analyticsStart = now()->subDays(89)->startOfDay();
+        $dayStamp = fn (int $day, int $hour, int $minute) => $analyticsStart->copy()->addDays($day)->setTime($hour, $minute, 0);
+
+        $unlockRows = [];
+        foreach ($events['unlocks'] as $i => $e) {
+            $epId = $episodeIdMap[$e['series'] . ':' . $e['ep']] ?? null;
+            if (!$epId) continue;
+            $stamp = $dayStamp($e['day'], 8 + ($i % 12), ($i * 7) % 60);
+            $unlockRows[] = [
+                'user_id' => $e['user'], 'episode_id' => $epId, 'method' => $e['method'],
+                'coins_spent' => $e['coins'], 'created_at' => $stamp, 'updated_at' => $stamp,
+            ];
         }
-        $analyticsUnlocks = [
-            // [series_id, user_id, episode_number, method, days_ago]
-            [9, 54, 1, 'coins', 20], [9, 54, 2, 'coins', 17], [9, 54, 3, 'coins', 14],
-            [17, 54, 1, 'coins', 18], [17, 172, 2, 'coins', 11],
-            [12, 172, 1, 'coins', 9], [13, 171, 1, 'coins', 8], [14, 170, 1, 'coins', 6],
-            [16, 171, 1, 'coins', 5], [18, 171, 1, 'coins', 4],
-            [9, 169, 1, 'ad', 19], [9, 168, 2, 'ad', 16], [9, 167, 3, 'ad', 12],
-            [17, 168, 1, 'ad', 15], [17, 167, 1, 'ad', 10], [12, 171, 2, 'ad', 7], [13, 166, 1, 'ad', 3],
-            [14, 169, 1, 'ad', 13], [14, 168, 1, 'ad', 9], [14, 167, 1, 'ad', 7], [14, 166, 1, 'ad', 5], [14, 165, 1, 'ad', 2],
-            [11, 172, 1, 'ad', 17], [11, 171, 1, 'ad', 12], [11, 170, 1, 'ad', 8], [11, 169, 1, 'ad', 4],
-            [15, 168, 1, 'ad', 6],
-        ];
-        foreach ($analyticsUnlocks as [$sid, $uid, $epNum, $method, $daysAgo]) {
-            $epId = DB::table('episodes')->where('series_id', $sid)->where('number', $epNum)->value('id');
-            if (!$epId || !DB::table('users')->where('id', $uid)->exists()) continue;
-            $dt = now()->subDays($daysAgo)->setTime(12, 0, 0);
-            DB::table('episode_unlocks')->insertOrIgnore([
-                'user_id' => $uid, 'episode_id' => $epId, 'method' => $method,
-                'coins_spent' => $method === 'coins' ? 20 : 0, 'created_at' => $dt, 'updated_at' => $dt,
-            ]);
-        }
-        $startTargets = [9 => 7, 17 => 20, 12 => 9, 13 => 2, 14 => 16, 16 => 6, 18 => 17, 10 => 3, 11 => 7, 15 => 24];
+        foreach (array_chunk($unlockRows, 100) as $chunk) DB::table('episode_unlocks')->insertOrIgnore($chunk);
+
         $startRows = [];
-        foreach ($startTargets as $sid => $count) {
-            $epIds = DB::table('episodes')->where('series_id', $sid)->orderBy('number')->pluck('id')->all();
-            if (!$epIds) continue;
-            for ($i = 0; $i < $count; $i++) {
-                $dt = now()->subDays(($i % 28) + 1)->setTime(9 + ($i % 10), ($i * 7) % 60, 0);
-                $startRows[] = [
-                    'user_id' => $analyticsUsers[$i % count($analyticsUsers)],
-                    'series_id' => $sid,
-                    'episode_id' => $epIds[$i % count($epIds)],
-                    'started_at' => $dt, 'created_at' => $dt, 'updated_at' => $dt,
-                ];
-            }
+        foreach ($events['starts'] as $i => $e) {
+            $epId = $episodeIdMap[$e['series'] . ':' . $e['ep']] ?? null;
+            if (!$epId) continue;
+            $stamp = $dayStamp($e['day'], 7 + ($i % 14), ($i * 11) % 60);
+            $startRows[] = [
+                'user_id' => $e['user'], 'series_id' => $e['series'], 'episode_id' => $epId,
+                'started_at' => $stamp, 'created_at' => $stamp, 'updated_at' => $stamp,
+            ];
         }
-        foreach (array_chunk($startRows, 60) as $chunk) DB::table('episode_starts')->insert($chunk);
+        foreach (array_chunk($startRows, 100) as $chunk) DB::table('episode_starts')->insert($chunk);
+
+        $historyRows = [];
+        foreach ($events['histories'] as $i => $h) {
+            $epId = $episodeIdMap[$h['series'] . ':' . $h['ep']] ?? null;
+            if (!$epId) continue;
+            $dur = 180000;
+            if (isset($h['offset'])) {
+                $stamp = now()->modify($h['offset']);
+                $progress = (int) round($dur * $h['progress_pct'] / 100);
+            } else {
+                $stamp = $dayStamp($h['day'], 10 + ($i % 10), ($i * 13) % 60);
+                $progress = (int) round($dur * (20 + (($i * 37) % 76)) / 100);
+            }
+            $historyRows[] = [
+                'user_id' => $h['user'], 'series_id' => $h['series'], 'episode_id' => $epId,
+                'progress_ms' => $progress, 'duration_ms' => $dur,
+                'watched_at' => $stamp, 'created_at' => $stamp, 'updated_at' => $stamp,
+            ];
+        }
+        foreach (array_chunk($historyRows, 100) as $chunk) DB::table('watch_histories')->insertOrIgnore($chunk);
 
         // Support tickets 2, 3, 5
         $pratiId = DB::table('users')->where('name', 'prati')->value('id') ?? 165;
