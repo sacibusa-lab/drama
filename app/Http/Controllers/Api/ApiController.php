@@ -47,17 +47,27 @@ class ApiController extends Controller
         return $this->authResponse($user);
     }
 
-    public function admobSsv(Request $request)
+    public function admobSsv(Request $request, \App\Services\AdMobSsvVerifier $verifier)
     {
+        if (! $verifier->verify($request)) {
+            log_activity('webhook', 'AdMob SSV callback rejected (invalid signature).');
+            return response('Invalid signature', 403);
+        }
         $userId = $request->query('user_id');
         $custom = (string) $request->query('custom_data', '');
         $data = json_decode($custom, true);
         if (is_array($data) && !empty($data['episode_id']) && $userId) {
             $episode = Episode::find((int) $data['episode_id']);
             $user = User::find((int) $userId);
-            if ($episode && $user) {
-                EpisodeUnlock::firstOrCreate(['user_id' => $user->id, 'episode_id' => $episode->id], ['method' => 'ad', 'coins_spent' => 0]);
-                log_activity('unlock', 'Episode ' . $episode->number . ' unlocked via rewarded ad (AdMob SSV).', $user);
+            if ($episode && $user && ! EpisodeUnlock::where('user_id', $user->id)->where('episode_id', $episode->id)->exists()) {
+                $limit = (int) setting('daily_ad_unlock_limit', 3);
+                $used = EpisodeUnlock::where('user_id', $user->id)->where('method', 'ad')->whereDate('created_at', today())->count();
+                if ($limit <= 0 || $used >= $limit) {
+                    log_activity('webhook', 'AdMob SSV unlock ignored: daily ad unlock limit reached.', $user);
+                } else {
+                    EpisodeUnlock::create(['user_id' => $user->id, 'episode_id' => $episode->id, 'method' => 'ad', 'coins_spent' => 0]);
+                    log_activity('unlock', 'Episode ' . $episode->number . ' unlocked via rewarded ad (AdMob SSV).', $user);
+                }
             }
         }
         log_activity('webhook', 'AdMob SSV callback received.');

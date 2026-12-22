@@ -1,0 +1,79 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+
+class RewardOutcome {
+  const RewardOutcome({required this.earned, this.error});
+
+  final bool earned;
+  final String? error;
+}
+
+abstract class RewardedAdService {
+  Future<bool> load(String adUnitId);
+
+  Future<RewardOutcome> show();
+}
+
+class GoogleRewardedAdService implements RewardedAdService {
+  RewardedAd? _ad;
+
+  @override
+  Future<bool> load(String adUnitId) async {
+    try {
+      final completer = Completer<bool>();
+      RewardedAd.load(
+        adUnitId: adUnitId,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) {
+            _ad = ad;
+            if (!completer.isCompleted) completer.complete(true);
+          },
+          onAdFailedToLoad: (error) {
+            _ad = null;
+            debugPrint('Rewarded ad failed to load: ${error.message}');
+            if (!completer.isCompleted) completer.complete(false);
+          },
+        ),
+      );
+      return await completer.future;
+    } catch (error) {
+      debugPrint('Rewarded ad load error: $error');
+      return false;
+    }
+  }
+
+  @override
+  Future<RewardOutcome> show() async {
+    final ad = _ad;
+    if (ad == null) return const RewardOutcome(earned: false, error: 'No ad loaded.');
+    final completer = Completer<RewardOutcome>();
+    var earned = false;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _ad = null;
+        if (!completer.isCompleted) completer.complete(RewardOutcome(earned: earned));
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _ad = null;
+        if (!completer.isCompleted) completer.complete(RewardOutcome(earned: false, error: error.message));
+      },
+    );
+    await ad.show(onUserEarnedReward: (ad, reward) {
+      earned = true;
+    });
+    return completer.future;
+  }
+}
+
+final rewardedAdServiceProvider = Provider<RewardedAdService>((ref) => GoogleRewardedAdService());
+
+/// Delay between polls while waiting for the ad network's server callback.
+final adConfirmPollIntervalProvider = Provider<Duration>((ref) => const Duration(milliseconds: 1500));
+
+final adConfirmAttemptsProvider = Provider<int>((ref) => 8);

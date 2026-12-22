@@ -55,18 +55,11 @@ class EpisodeController extends Controller
         }
 
         if ($method === 'ad') {
-            $limit = (int) setting('daily_ad_unlock_limit', 3);
-            $used = EpisodeUnlock::where('user_id', $user->id)->where('method', 'ad')->whereDate('created_at', today())->count();
-            if ($limit <= 0 || $used >= $limit) {
-                return response()->json(['status' => false, 'message' => 'Daily ad unlock limit reached. Please try again tomorrow.'], 422);
-            }
-            EpisodeUnlock::create(['user_id' => $user->id, 'episode_id' => $episode->id, 'method' => 'ad', 'coins_spent' => 0]);
-            log_activity('unlock', 'Episode ' . $episode->number . ' unlocked via rewarded ad.', $user);
+            // Rewarded unlocks are only granted by the ad network server-to-server callback.
             return response()->json([
-                'status' => true,
-                'message' => 'Episode unlocked successfully!',
-                'data' => $this->unlockedPayload($episode, $user->fresh()),
-            ]);
+                'status' => false,
+                'message' => 'Rewarded unlocks are granted by the ad network. Watch the rewarded ad to unlock this episode.',
+            ], 422);
         }
 
         $price = (int) ($series->episode_price ?: setting('episode_unlock_cost', 20));

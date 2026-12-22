@@ -12,7 +12,9 @@ use App\Models\Referral;
 use App\Models\RewardTask;
 use App\Models\Series;
 use App\Models\User;
+use App\Services\AdMobSsvVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -302,9 +304,10 @@ class MobileApiTest extends TestCase
         $again = $this->withToken($token)->postJson('/api/v1/episodes/' . $series->episodes[0]->id . '/unlock', ['method' => 'coins'])->assertOk();
         $this->assertSame(30, $again->json('data.coins'));
 
-        $this->withToken($token)->postJson('/api/v1/episodes/' . $series->episodes[1]->id . '/unlock', ['method' => 'ad'])->assertOk();
-        $this->withToken($token)->postJson('/api/v1/episodes/' . $series->episodes[2]->id . '/unlock', ['method' => 'ad'])
+        // Rewarded unlocks cannot be self-granted through the API.
+        $this->withToken($token)->postJson('/api/v1/episodes/' . $series->episodes[1]->id . '/unlock', ['method' => 'ad'])
             ->assertStatus(422)->assertJsonPath('status', false);
+        $this->assertDatabaseMissing('episode_unlocks', ['user_id' => $user->id, 'episode_id' => $series->episodes[1]->id]);
 
         $this->withToken($token)->postJson('/api/v1/episodes/' . $series->episodes[3]->id . '/unlock', ['method' => 'coins'])->assertOk();
         $this->assertSame(10, (int) $user->fresh()->coins);
@@ -424,5 +427,57 @@ class MobileApiTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/checkout', [
             'item_type' => 'coins', 'item_id' => 999, 'gateway' => 'app_store',
         ])->assertStatus(404);
+    }
+
+    public function test_rewarded_ad_unlock_is_granted_only_by_verified_ssv_callback(): void
+    {
+        setting_put('daily_ad_unlock_limit', '1');
+        $series = $this->makeSeries(['slug' => 'ad-show', 'is_premium' => true, 'free_episodes' => 0, 'episodes' => 2]);
+        $user = $this->makeUser(['coins' => 0]);
+        $token = $user->createToken('test')->plainTextToken;
+        $episode = $series->episodes[0];
+        $second = $series->episodes[1];
+
+        $query = http_build_query([
+            'user_id' => $user->id,
+            'custom_data' => json_encode(['episode_id' => $episode->id]),
+            'signature' => 'c2lnbmF0dXJl',
+            'key_id' => '3335741209',
+        ]);
+
+        $this->app->instance(AdMobSsvVerifier::class, new class extends AdMobSsvVerifier {
+            public function verify(Request $request): bool
+            {
+                return false;
+            }
+        });
+        $this->get('/api/v1/ads/admob/ssv?' . $query)->assertStatus(403);
+        $this->assertDatabaseMissing('episode_unlocks', ['user_id' => $user->id, 'episode_id' => $episode->id]);
+
+        $this->app->instance(AdMobSsvVerifier::class, new class extends AdMobSsvVerifier {
+            public function verify(Request $request): bool
+            {
+                return true;
+            }
+        });
+        $this->get('/api/v1/ads/admob/ssv?' . $query)->assertOk();
+        $this->assertDatabaseHas('episode_unlocks', ['user_id' => $user->id, 'episode_id' => $episode->id, 'method' => 'ad', 'coins_spent' => 0]);
+
+        $this->withToken($token)->getJson('/api/v1/episodes/' . $episode->id)->assertOk()->assertJsonPath('data.is_locked', false);
+
+        // The daily ad unlock limit still applies to SSV grants.
+        $secondQuery = http_build_query([
+            'user_id' => $user->id,
+            'custom_data' => json_encode(['episode_id' => $second->id]),
+            'signature' => 'c2lnbmF0dXJl',
+            'key_id' => '3335741209',
+        ]);
+        $this->get('/api/v1/ads/admob/ssv?' . $secondQuery)->assertOk();
+        $this->assertDatabaseMissing('episode_unlocks', ['user_id' => $user->id, 'episode_id' => $second->id]);
+    }
+
+    public function test_ssv_verifier_rejects_requests_without_signature(): void
+    {
+        $this->get('/api/v1/ads/admob/ssv?user_id=1&custom_data=%7B%7D')->assertStatus(403);
     }
 }

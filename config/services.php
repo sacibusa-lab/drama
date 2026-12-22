@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+
+    'admob' => [
+        'ssv_verify' => env('ADMOB_SSV_VERIFY', true),
+    ],
+
 ];

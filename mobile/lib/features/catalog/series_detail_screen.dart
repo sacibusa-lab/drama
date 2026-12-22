@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ads.dart';
+import '../../core/app_config.dart';
 import '../../core/auth_controller.dart';
 import '../../models/catalog.dart';
 import '../../services/api_service.dart';
@@ -122,35 +124,95 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
       ),
     );
     if (method == null) return;
-    await _unlock(episode, method);
+    if (method == 'ad') {
+      await _unlockWithRewardedAd(episode);
+      return;
+    }
+    await _unlockWithCoins(episode);
   }
 
-  Future<void> _unlock(Episode episode, String method) async {
+  Future<void> _unlockWithCoins(Episode episode) async {
     setState(() => _busy = true);
     try {
-      final unlocked = await ref.read(apiServiceProvider).unlockEpisode(episode.id, method: method);
+      final unlocked = await ref.read(apiServiceProvider).unlockEpisode(episode.id, method: 'coins');
       if (!mounted) return;
-      final detail = _detail!;
-      final episodes = detail.episodes
-          .map((item) => item.id == unlocked.id ? unlocked : item)
-          .toList();
-      setState(() {
-        _detail = SeriesDetail(
-          series: detail.series,
-          episodes: episodes,
-          isFavorite: detail.isFavorite,
-          resumeEpisodeNumber: detail.resumeEpisodeNumber,
-          progressMs: detail.progressMs,
-        );
-      });
       await ref.read(authControllerProvider.notifier).refreshUser();
+      _applyUnlocked(episode, unlocked);
       _snack('Episode unlocked successfully!');
-      _play(detail.series, unlocked, unlocked.videoUrl);
+      _play(_detail!.series, unlocked, unlocked.videoUrl);
     } catch (error) {
       _snack(error.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _unlockWithRewardedAd(Episode episode) async {
+    AppConfig? config;
+    try {
+      config = await ref.read(appConfigProvider.future);
+    } catch (_) {
+      config = null;
+    }
+    final ads = config?.ads ?? const {};
+    final adUnitId = (ads['admob_rewarded_id'] ?? '').toString();
+    if (config == null || ads['admob_status'] != true || adUnitId.isEmpty) {
+      _snack('Rewarded ads are not available right now. Please try again later.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final rewardedAds = ref.read(rewardedAdServiceProvider);
+      final loaded = await rewardedAds.load(adUnitId);
+      if (!mounted) return;
+      if (!loaded) {
+        _snack('No ad is available right now. Please try again shortly.');
+        return;
+      }
+      final outcome = await rewardedAds.show();
+      if (!mounted) return;
+      if (!outcome.earned) {
+        if (outcome.error != null) _snack(outcome.error!);
+        return;
+      }
+
+      _snack('Reward received — confirming your unlock…');
+      final api = ref.read(apiServiceProvider);
+      final interval = ref.read(adConfirmPollIntervalProvider);
+      final attempts = ref.read(adConfirmAttemptsProvider);
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        if (interval > Duration.zero) {
+          await Future<void>.delayed(interval);
+        }
+        if (!mounted) return;
+        final fresh = await api.fetchEpisode(episode.id);
+        if (!fresh.isLocked) {
+          _applyUnlocked(episode, fresh);
+          _snack('Episode unlocked successfully!');
+          _play(_detail!.series, fresh, fresh.videoUrl);
+          return;
+        }
+      }
+      _snack('We could not confirm the reward yet. Please try again in a moment.');
+    } catch (error) {
+      _snack(error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _applyUnlocked(Episode original, Episode unlocked) {
+    final detail = _detail;
+    if (detail == null) return;
+    setState(() {
+      _detail = SeriesDetail(
+        series: detail.series,
+        episodes: detail.episodes.map((item) => item.id == unlocked.id ? unlocked : item).toList(),
+        isFavorite: detail.isFavorite,
+        resumeEpisodeNumber: detail.resumeEpisodeNumber,
+        progressMs: detail.progressMs,
+      );
+    });
   }
 
   void _play(Series series, Episode episode, String videoUrl) {

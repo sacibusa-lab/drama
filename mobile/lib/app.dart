@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/auth_controller.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
+import 'features/gates/config_gate.dart';
 import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
 import 'features/profile/profile_screen.dart';
@@ -26,7 +27,7 @@ class ViralStoriesApp extends ConsumerWidget {
       home: config.when(
         loading: () => const _Splash(),
         error: (error, _) => _ConfigError(message: error.toString()),
-        data: (value) => const _AuthGate(),
+        data: (value) => ConfigGate(config: value, child: const _AuthGate()),
       ),
     );
   }
