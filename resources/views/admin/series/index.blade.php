@@ -104,7 +104,7 @@
                                 <input
                                     type="checkbox"
                                     x-model="selectAll"
-                                    @change="selectedIds = selectAll ? @js($pageIds) : []"
+                                    @change="selectedIds = selectAll ? [{{ implode(',', $pageIds) }}] : []"
                                     class="rounded bg-slate-100 dark:bg-zinc-800 border-slate-350 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
                                 />
                             </th>
