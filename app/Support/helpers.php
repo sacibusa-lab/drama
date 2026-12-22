@@ -111,6 +111,14 @@ if (!function_exists('mask_email')) {
     }
 }
 
+if (!function_exists('email_visible')) {
+    // The demo accounts are published on the login screen, so their emails are never masked.
+    function email_visible(?\App\Models\User $user): bool
+    {
+        return $user !== null && in_array(strtolower((string) $user->email), ['demo@smartappspro.online', 'user@smartappspro.online'], true);
+    }
+}
+
 if (!function_exists('log_activity')) {
     function log_activity(string $event, string $description, ?\App\Models\User $user = null): void
     {

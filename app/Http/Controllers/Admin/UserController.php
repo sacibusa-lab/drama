@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\MembershipPackage;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -29,8 +30,8 @@ class UserController extends Controller
         elseif ($status === 'inactive') $query->where('status', 'inactive');
         elseif ($status === 'banned') $query->where(fn ($w) => $w->where('status', 'banned')->orWhere('is_banned', true));
         elseif ($status === 'pending') $query->where('status', 'pending');
-        if ($role = $request->query('role')) $query->where('role', $role);
-        $users = $query->orderByDesc('id')->paginate(10)->withQueryString();
+        if ($role = $request->query('role')) $query->where('role', self::roleSlug($role));
+        $users = $query->orderByRaw("CASE WHEN role IN ('admin','super_admin') THEN 0 ELSE 1 END")->orderByDesc('id')->paginate(10)->withQueryString();
         $roles = Role::orderBy('id')->get();
         return view('admin.users.index', compact('users', 'roles'));
     }
@@ -41,13 +42,13 @@ class UserController extends Controller
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(fn ($w) => $w->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('uid', 'like', "%{$search}%"));
         }
-        if ($role = $request->query('role')) $query->where('role', $role);
+        if ($role = $request->query('role')) $query->where('role', self::roleSlug($role));
         $status = $request->query('status');
         if ($status === 'active') $query->where('status', 'active')->where('is_banned', false);
         elseif ($status === 'inactive') $query->where('status', 'inactive');
         elseif ($status === 'banned') $query->where(fn ($w) => $w->where('status', 'banned')->orWhere('is_banned', true));
         elseif ($status === 'pending') $query->where('status', 'pending');
-        $users = $query->orderByDesc('id')->get();
+        $users = $query->orderByRaw("CASE WHEN role IN ('admin','super_admin') THEN 0 ELSE 1 END")->orderByDesc('id')->get();
         $headers = ['Content-Type' => 'text/csv', 'Content-Disposition' => 'attachment; filename="users-' . date('Y-m-d') . '.csv"'];
         return response()->stream(function () use ($users) {
             $out = fopen('php://output', 'w');
@@ -78,7 +79,7 @@ class UserController extends Controller
             'status' => ['required', 'in:active,inactive,banned,pending'],
             'avatar' => ['nullable', 'image', 'max:4096'],
         ]);
-        $role = $data['role'] ?: 'user';
+        $role = $data['role'] ? self::roleSlug($data['role']) : 'user';
         $roleModel = Role::where('slug', $role)->first();
         $user = new User();
         $user->name = $data['name'];
@@ -87,7 +88,7 @@ class UserController extends Controller
         $user->phone = $data['phone'] ?? null;
         $user->coins = (int) ($data['coins_balance'] ?? 10);
         $user->password = $data['password'];
-        $user->role = $roleModel ? $roleModel->slug : 'user';
+        $user->role = $role;
         $user->role_id = $roleModel?->id;
         $user->status = $data['status'];
         $user->is_banned = $data['status'] === 'banned';
@@ -105,23 +106,34 @@ class UserController extends Controller
 
     public function show(User $user)
     {
-        $logs = ActivityLog::where('user_id', $user->id)->orderByDesc('created_at')->take(20)->get();
-        $logCount = ActivityLog::where('user_id', $user->id)->count();
-        $orders = \App\Models\Transaction::where('user_id', $user->id)->orderByDesc('created_at')->take(10)->get();
+        $logs = ActivityLog::where('user_id', $user->id)->orderByDesc('created_at')->orderByDesc('id')->take(20)->get();
+        $logCount = $logs->count();
+        $orders = \App\Models\Transaction::where('user_id', $user->id)->where('type', 'membership')->orderByDesc('created_at')->orderByDesc('id')->take(10)->get();
         $devices = \App\Models\Device::where('user_id', $user->id)->orderByDesc('last_seen_at')->get();
+        $membershipDays = MembershipPackage::pluck('days', 'id');
         $role = Role::where('slug', $user->role)->first();
         $vipTx = \App\Models\Transaction::where('user_id', $user->id)->where('type', 'membership')->where('status', 'paid')->orderByDesc('paid_at')->first();
-        return view('admin.users.show', compact('user', 'logs', 'logCount', 'orders', 'devices', 'role', 'vipTx'));
+        return view('admin.users.show', compact('user', 'logs', 'logCount', 'orders', 'devices', 'membershipDays', 'role', 'vipTx'));
     }
 
     public function edit(User $user)
     {
         $roles = Role::orderBy('id')->get();
-        return view('admin.users.form', compact('user', 'roles'));
+        $vipPackages = MembershipPackage::orderBy('id')->get();
+        $vipActive = $user->vip_expires_at && $user->vip_expires_at->isFuture();
+        $vipPackageName = \App\Models\Transaction::where('user_id', $user->id)
+            ->where('type', 'membership')->where('status', 'paid')
+            ->orderByDesc('paid_at')->value('package_name');
+        return view('admin.users.form', compact('user', 'roles', 'vipPackages', 'vipActive', 'vipPackageName'));
     }
 
     public function update(Request $request, User $user)
     {
+        // The edit form echoes masked PII; keep stored values when the mask was left untouched.
+        $request->merge([
+            'email' => str_contains((string) $request->input('email'), '•') ? $user->email : $request->input('email'),
+            'phone' => str_contains((string) $request->input('phone'), '•') ? $user->phone : $request->input('phone'),
+        ]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'username' => ['nullable', 'string', 'max:80'],
@@ -140,9 +152,9 @@ class UserController extends Controller
         if ($request->has('coins_balance')) $user->coins = (int) ($data['coins_balance'] ?? 0);
         if (!empty($data['password'])) $user->password = $data['password'];
         if ($request->has('role')) {
-            $role = $data['role'] ?: 'user';
+            $role = !empty($data['role']) ? self::roleSlug($data['role']) : 'user';
             $roleModel = Role::where('slug', $role)->first();
-            $user->role = $roleModel ? $roleModel->slug : 'user';
+            $user->role = $role;
             $user->role_id = $roleModel?->id;
         }
         if (!empty($data['status'])) {
@@ -204,11 +216,18 @@ class UserController extends Controller
     public function grantVip(Request $request, User $user)
     {
         if ($user->id === 1) return back()->with('error', 'Pinned admin account cannot have VIP modified.');
-        $data = $request->validate(['days' => ['required', 'integer', 'min:1', 'max:3650']]);
+        $data = $request->validate([
+            'membership_package_id' => ['nullable', 'integer', 'exists:membership_packages,id'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+        ]);
+        $package = !empty($data['membership_package_id']) ? MembershipPackage::find($data['membership_package_id']) : null;
+        $days = (int) ($data['days'] ?? 0);
+        if ($days <= 0) $days = (int) ($package->days ?? 0);
+        if ($days <= 0) return back()->with('error', 'Select a VIP package or enter the number of days.');
         $base = ($user->vip_expires_at && $user->vip_expires_at->isFuture()) ? $user->vip_expires_at : now();
-        $user->vip_expires_at = $base->copy()->addDays((int) $data['days']);
+        $user->vip_expires_at = $base->copy()->addDays($days);
         $user->save();
-        log_activity('update', "Granted {$data['days']} days VIP to {$user->name}.", $request->user());
+        log_activity('update', "Granted {$days} days VIP to {$user->name}" . ($package ? " ({$package->name})" : '') . '.', $request->user());
         return back()->with('success', 'VIP membership granted.');
     }
 
@@ -219,6 +238,11 @@ class UserController extends Controller
         $user->save();
         log_activity('update', "Revoked VIP membership from {$user->name}.", $request->user());
         return back()->with('success', 'VIP membership revoked.');
+    }
+
+    private static function roleSlug(string $role): string
+    {
+        return ['Super Admin' => 'super_admin', 'Admin' => 'admin', 'Moderator' => 'moderator'][$role] ?? $role;
     }
 
     private function uploadAvatar(Request $request): string

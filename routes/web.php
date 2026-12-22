@@ -127,8 +127,8 @@ Route::middleware('maintenance')->group(function () {
         Route::put('/users/{user}', [UserController::class, 'update'])->name('admin.users.update');
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('admin.users.destroy');
         Route::post('/users/{user}/toggle-ban', [UserController::class, 'toggleBan'])->name('admin.users.toggle-ban');
-        Route::post('/users/{user}/vip', [UserController::class, 'grantVip'])->name('admin.users.vip.grant');
-        Route::post('/users/{user}/vip/revoke', [UserController::class, 'revokeVip'])->name('admin.users.vip.revoke');
+        Route::post('/users/{user}/grant-vip', [UserController::class, 'grantVip'])->name('admin.users.vip.grant');
+        Route::post('/users/{user}/revoke-vip', [UserController::class, 'revokeVip'])->name('admin.users.vip.revoke');
 
 
         // Roles
