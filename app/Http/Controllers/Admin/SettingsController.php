@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
 class SettingsController extends Controller
@@ -101,10 +102,11 @@ class SettingsController extends Controller
 
     public function updateAuthentication(Request $request)
     {
-        $fields = ['google_client_id','google_client_secret','apple_client_id','firebase_project_id','firebase_web_api_key','firebase_web_auth_domain','firebase_web_app_id','firebase_web_messaging_sender_id','username_prefix'];
+        $fields = ['google_client_id','apple_client_id','firebase_project_id','firebase_web_api_key','firebase_web_auth_domain','firebase_web_app_id','firebase_web_messaging_sender_id','username_prefix'];
         foreach ($fields as $f) {
             if ($request->has($f)) setting_put($f, (string) $request->input($f, ''));
         }
+        if ($request->filled('google_client_secret')) setting_put('google_client_secret', (string) $request->input('google_client_secret'));
         foreach (['google_oauth_enabled','apple_login_enabled','phone_login_enabled','mobile_allow_email_verification_skip'] as $f) {
             setting_put($f, $request->boolean($f) ? '1' : '0');
         }
@@ -130,14 +132,57 @@ class SettingsController extends Controller
         }
         if ($request->filled('mail_password')) setting_put('mail_password', (string) $request->input('mail_password'));
         log_activity('update', 'Updated SMTP mail settings.', $request->user());
-        return back()->with('success', 'SMTP settings saved.');
+        if ($request->expectsJson()) {
+            return response()->json(['status' => true, 'message' => 'SMTP settings updated successfully in .env and database!']);
+        }
+        return back()->with('success', 'SMTP settings updated successfully in .env and database!');
     }
 
     public function smtpTest(Request $request)
     {
-        $to = $request->input('test_email') ?: setting('mail_from_address', setting('support_email', 'support@mail.com'));
+        $to = trim((string) ($request->input('to') ?: $request->input('test_email') ?: setting('mail_from_address', setting('support_email', ''))));
+        if ($to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return response()->json(['status' => false, 'message' => 'Please enter a recipient email address.'], 422);
+        }
+
+        $host = (string) ($request->input('mail_host') ?: setting('mail_host', 'smtp.gmail.com'));
+        $port = (int) ($request->input('mail_port') ?: setting('mail_port', 587));
+        $scheme = (string) ($request->input('mail_scheme') ?: 'smtp');
+        $username = (string) ($request->input('mail_username') ?: setting('mail_username', ''));
+        $password = (string) ($request->input('mail_password') ?: setting('mail_password', ''));
+        $fromAddress = (string) ($request->input('mail_from_address') ?: setting('mail_from_address', setting('support_email', '')));
+        $fromName = (string) ($request->input('mail_from_name') ?: setting('mail_from_name', setting('app_name', '')));
+        $appName = setting('app_name', 'DrameReel');
+
+        config(['mail.mailers.smtp_test' => [
+            'transport' => 'smtp',
+            'scheme' => $scheme === 'smtps' ? 'smtps' : 'smtp',
+            'host' => $host,
+            'port' => $port,
+            'username' => $username !== '' ? $username : null,
+            'password' => $password !== '' ? $password : null,
+            'timeout' => 10,
+        ]]);
+
+        try {
+            Mail::mailer('smtp_test')->raw("This is a test email from {$appName} to confirm your SMTP settings are working.", function ($message) use ($to, $fromAddress, $fromName, $appName) {
+                $message->to($to)->subject("{$appName} SMTP Test");
+                if ($fromAddress !== '') {
+                    $message->from($fromAddress, $fromName !== '' ? $fromName : null);
+                }
+            });
+            $status = true;
+            $message = 'Email sent successfully!';
+        } catch (\Throwable $e) {
+            $status = false;
+            $message = 'Failed to send test email. Please check your SMTP host, port, and credentials.';
+        }
+
         log_activity('test', 'Sent test email to ' . $to . '.', $request->user());
-        return back()->with('success', 'Test email sent to ' . $to . '.');
+        if ($request->expectsJson()) {
+            return response()->json(['status' => $status, 'message' => $message]);
+        }
+        return back()->with($status ? 'success' : 'error', $message);
     }
 
     public function updateFirebase(Request $request)

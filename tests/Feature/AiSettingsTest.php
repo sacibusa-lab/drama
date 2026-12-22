@@ -34,7 +34,7 @@ class AiSettingsTest extends TestCase
             ->assertSee('Artificial Intelligence &amp; Metadata Engine', false)
             ->assertSee('Google Gemini')
             ->assertSee('OpenAI (ChatGPT)')
-            ->assertSee('gemini-3.1-flash-lite (Flash-Lite - High Efficiency &amp; Fast - Recommended)', false)
+            ->assertSee('gemini-3.1-flash-lite (Flash-Lite - High Efficiency & Fast - Recommended)', false)
             ->assertSee('gemini-3.6-flash (Flash 3.6)')
             ->assertSee('gpt-4o (Flagship Model)')
             ->assertSee('gpt-3.5-turbo');
