@@ -56,6 +56,10 @@ android {
 
     buildTypes {
         release {
+            // R8 shrinking is disabled until every plugin has verified keep rules: a stripped
+            // class crashes the app on launch before Flutter even starts.
+            isMinifyEnabled = false
+            isShrinkResources = false
             // Uses android/key.properties when present (see MOBILE_RELEASE.md); falls back
             // to the debug key so `flutter run --release` still works out of the box.
             signingConfig = if (keystorePropertiesFile.exists()) {
