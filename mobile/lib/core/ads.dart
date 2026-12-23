@@ -18,11 +18,23 @@ abstract class RewardedAdService {
 }
 
 class GoogleRewardedAdService implements RewardedAdService {
+  static bool _initialized = false;
   RewardedAd? _ad;
+
+  Future<void> _ensureInitialized() async {
+    if (_initialized) return;
+    try {
+      await MobileAds.instance.initialize();
+      _initialized = true;
+    } catch (error) {
+      debugPrint('MobileAds initialisation failed: $error');
+    }
+  }
 
   @override
   Future<bool> load(String adUnitId, {String? userId, String? customData}) async {
     try {
+      await _ensureInitialized();
       final completer = Completer<bool>();
       RewardedAd.load(
         adUnitId: adUnitId,
