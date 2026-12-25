@@ -542,11 +542,26 @@
                     body: JSON.stringify(subscription.toJSON())
                 });
             }
+            function sameServerKey(subscription, expected) {
+                try {
+                    var current = subscription.options && subscription.options.applicationServerKey;
+                    if (!current) { return true; }
+                    var bytes = new Uint8Array(current);
+                    if (bytes.length !== expected.length) { return false; }
+                    for (var i = 0; i < bytes.length; i++) { if (bytes[i] !== expected[i]) { return false; } }
+                    return true;
+                } catch (e) { return true; }
+            }
             function subscribe() {
+                var key = base64ToBytes(cfg.vapidPublicKey);
                 return navigator.serviceWorker.ready.then(function (registration) {
                     return registration.pushManager.getSubscription().then(function (existing) {
-                        if (existing) { return existing; }
-                        return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(cfg.vapidPublicKey) });
+                        if (existing && sameServerKey(existing, key)) { return existing; }
+                        if (!existing) { return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); }
+                        // Subscription was created with an older VAPID key: replace it so pushes start working again.
+                        return existing.unsubscribe().catch(function () {}).then(function () {
+                            return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+                        });
                     });
                 }).then(function (subscription) {
                     return sendSubscription(subscription).then(function () { return subscription; });

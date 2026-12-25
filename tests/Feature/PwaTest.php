@@ -317,6 +317,54 @@ class PwaTest extends TestCase
             ->assertExitCode(1);
     }
 
+    public function test_push_failures_report_prune_dead_subscriptions_and_expose_the_reason(): void
+    {
+        $service = app(WebPushService::class);
+        $make = fn (string $endpoint) => WebPushSubscription::create([
+            'endpoint_hash' => WebPushSubscription::hashEndpoint($endpoint),
+            'endpoint' => $endpoint,
+            'p256dh' => str_repeat('B', 87),
+            'auth' => str_repeat('C', 22),
+        ]);
+
+        // 410 Gone → pruned.
+        $make('https://push.example/gone');
+        $result = ['sent' => 0, 'removed' => 0, 'failed' => 0];
+        $service->handleReport(new \Minishlink\WebPush\MessageSentReport(
+            new \GuzzleHttp\Psr7\Request('POST', 'https://push.example/gone'),
+            new \GuzzleHttp\Psr7\Response(410),
+            false,
+            'Gone'
+        ), $result);
+        $this->assertSame(1, $result['removed']);
+        $this->assertSame(0, WebPushSubscription::where('endpoint', 'https://push.example/gone')->count());
+
+        // Subscription pinned to an old VAPID key → pruned so the browser re-subscribes on next visit.
+        $make('https://push.example/stale');
+        $result = ['sent' => 0, 'removed' => 0, 'failed' => 0];
+        $service->handleReport(new \Minishlink\WebPush\MessageSentReport(
+            new \GuzzleHttp\Psr7\Request('POST', 'https://push.example/stale'),
+            new \GuzzleHttp\Psr7\Response(403, [], '{"code":"VapidPkHashMismatch"}'),
+            false,
+            'Forbidden'
+        ), $result);
+        $this->assertSame(1, $result['removed']);
+        $this->assertSame(0, WebPushSubscription::where('endpoint', 'https://push.example/stale')->count());
+
+        // Other failures stay subscribed and surface the reason for the admin.
+        $make('https://push.example/flaky');
+        $result = ['sent' => 0, 'removed' => 0, 'failed' => 0];
+        $service->handleReport(new \Minishlink\WebPush\MessageSentReport(
+            new \GuzzleHttp\Psr7\Request('POST', 'https://push.example/flaky'),
+            new \GuzzleHttp\Psr7\Response(500),
+            false,
+            'Internal Server Error'
+        ), $result);
+        $this->assertSame(1, $result['failed']);
+        $this->assertStringContainsString('500', (string) $result['reason']);
+        $this->assertSame(1, WebPushSubscription::where('endpoint', 'https://push.example/flaky')->count());
+    }
+
     public function test_web_app_tab_panel_sits_inside_the_settings_alpine_scope(): void
     {
         $html = $this->actingAs($this->makeAdmin())->get('/settings?tab=pwa')->assertOk()->getContent();

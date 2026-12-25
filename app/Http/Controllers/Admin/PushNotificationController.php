@@ -111,6 +111,9 @@ class PushNotificationController extends Controller
         }
         if ($result['failed'] > 0) {
             $summary .= ", {$result['failed']} failed";
+            if (! empty($result['reason'])) {
+                $summary .= ' ('.mb_substr((string) $result['reason'], 0, 160).')';
+            }
         }
 
         return back()->with($result['sent'] > 0 ? 'success' : 'error', $summary.'.');

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\WebPushSubscription;
+use Minishlink\WebPush\MessageSentReport;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\VAPID;
 use Minishlink\WebPush\WebPush;
@@ -98,7 +99,7 @@ class WebPushService
 
     /**
      * @param  array{title: string, body: string, url?: string, icon?: string}  $payload
-     * @return array{sent: int, removed: int, failed: int}
+     * @return array{sent: int, removed: int, failed: int, reason?: string}
      */
     public function sendToAll(array $payload): array
     {
@@ -145,22 +146,45 @@ class WebPushService
 
         try {
             foreach ($webPush->flush() as $report) {
-                if ($report->isSuccess()) {
-                    $result['sent']++;
-                    continue;
-                }
-                if ($report->isSubscriptionExpired()) {
-                    WebPushSubscription::where('endpoint_hash', WebPushSubscription::hashEndpoint($report->getEndpoint()))->delete();
-                    $result['removed']++;
-                    continue;
-                }
-                $result['failed']++;
+                $this->handleReport($report, $result);
             }
         } catch (\Throwable $exception) {
             log_activity('webhook', 'Web push dispatch failed: '.$exception->getMessage());
             $result['failed'] = max(1, $result['failed']);
+            $result['reason'] ??= $exception->getMessage();
         }
 
         return $result;
+    }
+
+    /**
+     * @param  array{sent: int, removed: int, failed: int, reason?: string}  $result
+     */
+    public function handleReport(MessageSentReport $report, array &$result): void
+    {
+        if ($report->isSuccess()) {
+            $result['sent']++;
+
+            return;
+        }
+        $status = $report->getResponse()?->getStatusCode();
+        $body = '';
+        try {
+            $body = (string) $report->getResponse()?->getBody();
+        } catch (\Throwable) {
+        }
+        $detail = trim(($status ? $status.' ' : '').$report->getReason().($body !== '' ? ' '.mb_substr($body, 0, 190) : ''));
+
+        // Gone endpoints (404/410) and subscriptions pinned to an old VAPID key can never succeed again.
+        if ($report->isSubscriptionExpired() || str_contains($body, 'VapidPkHashMismatch')) {
+            WebPushSubscription::where('endpoint_hash', WebPushSubscription::hashEndpoint($report->getEndpoint()))->delete();
+            $result['removed']++;
+
+            return;
+        }
+
+        $result['failed']++;
+        $result['reason'] ??= $detail;
+        log_activity('webhook', 'Web push failed: '.mb_substr($detail, 0, 190));
     }
 }
