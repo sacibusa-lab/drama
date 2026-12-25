@@ -198,9 +198,21 @@ if (!function_exists('mark_transaction_paid')) {
             }
             $transaction->save();
             $user = $transaction->user;
+            if ($transaction->type === 'sponsorship') {
+                $bookingId = is_array($transaction->payload) ? ($transaction->payload['ad_booking_id'] ?? null) : null;
+                $booking = $bookingId ? \App\Models\AdBooking::find($bookingId) : null;
+                if ($booking) {
+                    $booking->status = 'paid';
+                    $booking->starts_at = $booking->starts_at ?: now();
+                    $booking->ends_at = $booking->ends_at ?: now()->addDays(max(1, (int) $booking->days));
+                    $booking->save();
+                }
+            }
             if ($user) {
                 if ($transaction->type === 'coins') {
                     $user->increment('coins', max(0, (int) $transaction->coins));
+                } elseif ($transaction->type === 'sponsorship') {
+                    // Sponsorship bookings do not grant coins or VIP.
                 } else {
                     $package = $transaction->package_id ? \App\Models\MembershipPackage::find($transaction->package_id) : null;
                     $days = (int) ($package?->days ?? (is_array($transaction->payload) ? ($transaction->payload['days'] ?? 30) : 30));
@@ -211,6 +223,58 @@ if (!function_exists('mark_transaction_paid')) {
                 log_activity('payment', 'Payment completed for order ' . $transaction->id . '.', $user);
             }
         });
+    }
+}
+
+if (!function_exists('ads_visible_for_user')) {
+    /** Ads (slots, VAST, popunder, network scripts) are hidden from VIP members when VIP is ad-free. */
+    function ads_visible_for_user($user = null): bool
+    {
+        if (! setting_bool('vip_ad_free', true)) {
+            return true;
+        }
+        $user = $user ?? auth()->user();
+
+        return ! ($user && method_exists($user, 'isVip') && $user->isVip());
+    }
+}
+
+if (!function_exists('sponsor_packages')) {
+    /**
+     * Sponsorship packages sold on /advertise (editable in Admin -> Payments -> Sponsorships).
+     *
+     * @return list<array{key: string, name: string, placement: string, price: float, days: int, note: string}>
+     */
+    function sponsor_packages(): array
+    {
+        $defaults = [
+            ['key' => 'header', 'name' => 'Header banner', 'placement' => 'Above header + below header slots', 'price' => 75000, 'days' => 30, 'note' => 'Your banner or script in both header slots on every page.'],
+            ['key' => 'player', 'name' => 'Below-player banner', 'placement' => 'Below the video player', 'price' => 120000, 'days' => 30, 'note' => 'Shown under the player on every watch page — the most viewed spot.'],
+            ['key' => 'push', 'name' => 'Sponsored web push', 'placement' => 'Web push broadcast', 'price' => 25000, 'days' => 1, 'note' => 'One sponsored notification sent to every subscribed browser and installed app.'],
+            ['key' => 'featured', 'name' => 'Featured series placement', 'placement' => 'Homepage featured row', 'price' => 150000, 'days' => 30, 'note' => 'Your title pinned in the homepage featured row for the booking period.'],
+        ];
+        $saved = json_decode((string) setting('sponsor_packages', ''), true);
+        if (!is_array($saved) || $saved === []) {
+            return $defaults;
+        }
+        $out = [];
+        foreach ($saved as $row) {
+            if (!is_array($row) || trim((string) ($row['name'] ?? '')) === '') {
+                continue;
+            }
+            $name = trim((string) $row['name']);
+            $key = trim((string) ($row['key'] ?? '')) ?: \Illuminate\Support\Str::slug($name, '_');
+            $out[] = [
+                'key' => $key,
+                'name' => $name,
+                'placement' => (string) ($row['placement'] ?? ''),
+                'price' => (float) ($row['price'] ?? 0),
+                'days' => max(1, (int) ($row['days'] ?? 30)),
+                'note' => (string) ($row['note'] ?? ''),
+            ];
+        }
+
+        return $out !== [] ? $out : $defaults;
     }
 }
 

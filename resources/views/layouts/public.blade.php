@@ -43,11 +43,18 @@
         gtag('config', @json(setting('ga_measurement_id')));
     </script>
     @endif
+    @if(ads_visible_for_user())
     @if(setting('web_ads_mode', 'disabled') === 'adsense' && trim((string) setting('adsense_code', '')) !== '')
     {!! setting('adsense_code') !!}
     @endif
     @if(setting_enabled('custom_web_ads_status') && trim((string) setting('custom_web_ads_header_script', '')) !== '')
     {!! setting('custom_web_ads_header_script') !!}
+    @endif
+    @foreach(['adsterra', 'monetag', 'ezoic'] as $__network)
+        @if(setting_enabled('adnet_' . $__network . '_status') && trim((string) setting('adnet_' . $__network . '_code', '')) !== '')
+    {!! setting('adnet_' . $__network . '_code') !!}
+        @endif
+    @endforeach
     @endif
 </head>
 <body class="antialiased text-zinc-150 min-h-screen flex flex-col selection:bg-rose-600 selection:text-white overflow-x-hidden">
@@ -263,7 +270,8 @@
     </header>
 
     @include('layouts.partials.ad-slot', ['slot' => 'below_header'])
-    @if(setting_enabled('custom_web_ads_status') && trim((string) setting('custom_web_ads_banner_code', '')) !== '')
+    @include('layouts.partials.vip-upsell')
+    @if(ads_visible_for_user() && setting_enabled('custom_web_ads_status') && trim((string) setting('custom_web_ads_banner_code', '')) !== '')
     <div class="ad-slot ad-slot-custom-banner" data-ad-slot="custom_banner" style="max-width: 1120px; margin: 16px auto; padding: 0 16px; display: flex; justify-content: center; overflow: hidden;">
         {!! setting('custom_web_ads_banner_code') !!}
     </div>
@@ -305,6 +313,7 @@
                         <li><a href="{{ url('/p/' . $page->slug) }}" class="hover:text-white">{{ $page->title }}</a></li>
                         @endforeach
                         <li><a href="{{ url('/genres') }}" class="hover:text-white">Categories</a></li>
+                        <li><a href="{{ url('/advertise') }}" class="hover:text-white">Advertise with us</a></li>
                     </ul>
                 </div>
                 <div>
@@ -594,6 +603,17 @@
             }
         })();
     </script>
+    @if(ads_visible_for_user() && setting_enabled('adnet_popunder_status') && trim((string) setting('adnet_popunder_code', '')) !== '')
+    <script>
+        (function () {
+            try {
+                if (sessionStorage.getItem('vs_popunder_seen')) { return; }
+                sessionStorage.setItem('vs_popunder_seen', '1');
+            } catch (e) {}
+            document.write(@json(setting('adnet_popunder_code', '')));
+        })();
+    </script>
+    @endif
     @yield('scripts')
     <script>
         if ('serviceWorker' in navigator) {

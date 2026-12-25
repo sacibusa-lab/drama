@@ -253,6 +253,104 @@
                                 </div>
                             </div>
 
+                            <!-- VIP ad-free + rewarded unlock -->
+                            <div class="p-5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-4">
+                                <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-zinc-800">
+                                    <div class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs">
+                                        <i data-lucide="crown" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="text-xs font-semibold text-slate-900 dark:text-zinc-100">VIP members &amp; rewarded web unlock</h5>
+                                        <p class="text-[11px] text-slate-400 dark:text-zinc-500">Hide every ad for VIP members and sell "Go VIP — remove ads" to everyone else</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                                        <div>
+                                            <span class="block text-xs font-semibold text-slate-800 dark:text-zinc-200">VIP members see no ads</span>
+                                            <span class="block text-[10px] text-slate-500">Slots, VAST, popunder and network scripts are skipped for active VIPs.</span>
+                                        </div>
+                                        <select name="vip_ad_free" class="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">
+                                            <option value="1" @selected(setting_bool('vip_ad_free', true))>Yes</option>
+                                            <option value="0" @selected(!setting_bool('vip_ad_free', true))>No</option>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                                        <div>
+                                            <span class="block text-xs font-semibold text-slate-800 dark:text-zinc-200">Show "Go VIP — remove ads" banner</span>
+                                            <span class="block text-[10px] text-slate-500">House promo shown to non-VIP viewers.</span>
+                                        </div>
+                                        <select name="ad_free_upsell_enabled" class="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">
+                                            <option value="1" @selected(setting_bool('ad_free_upsell_enabled', true))>Enabled</option>
+                                            <option value="0" @selected(!setting_bool('ad_free_upsell_enabled', true))>Disabled</option>
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">VIP upsell text</label>
+                                        <input type="text" name="ad_free_upsell_text" maxlength="160" value="{{ setting('ad_free_upsell_text', 'Go VIP — remove all ads and watch every episode uninterrupted.') }}" class="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Upsell button label</label>
+                                        <input type="text" name="ad_free_upsell_button" maxlength="40" value="{{ setting('ad_free_upsell_button', 'Go VIP') }}" class="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500" />
+                                    </div>
+                                    <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                                        <div>
+                                            <span class="block text-xs font-semibold text-slate-800 dark:text-zinc-200">Rewarded web ad unlocks</span>
+                                            <span class="block text-[10px] text-slate-500">Locked episodes can be unlocked by watching a VAST ad (needs the VAST card below).</span>
+                                        </div>
+                                        <select name="web_ad_unlock_enabled" class="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">
+                                            <option value="1" @selected(setting_bool('web_ad_unlock_enabled', true))>Enabled</option>
+                                            <option value="0" @selected(!setting_bool('web_ad_unlock_enabled', true))>Disabled</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-slate-600 dark:text-zinc-400 mb-1">Minimum ad watch time (seconds)</label>
+                                        <input type="number" min="5" max="120" name="web_ad_min_seconds" value="{{ (int) setting('web_ad_min_seconds', 15) }}" class="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500" />
+                                        <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">A web unlock is only accepted after this many seconds on the ad ticket.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- External ad networks -->
+                            <div class="p-5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-4">
+                                <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-zinc-800">
+                                    <div class="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold text-xs">
+                                        <i data-lucide="network" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="text-xs font-semibold text-slate-900 dark:text-zinc-100">Ad networks (Adsterra, Monetag, Ezoic, popunder)</h5>
+                                        <p class="text-[11px] text-slate-400 dark:text-zinc-500">Paste the network's script — it loads on every public page for non-VIP visitors</p>
+                                    </div>
+                                </div>
+                                @foreach(['adsterra' => 'Adsterra', 'monetag' => 'Monetag', 'ezoic' => 'Ezoic'] as $__netKey => $__netLabel)
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start">
+                                    <div class="flex items-center justify-between md:col-span-1 p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                                        <span class="text-xs font-semibold text-slate-800 dark:text-zinc-200">{{ $__netLabel }}</span>
+                                        <select name="adnet_{{ $__netKey }}_status" class="px-2 py-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">
+                                            <option value="disabled" @selected(!setting_enabled('adnet_{{ $__netKey }}_status'))>Off</option>
+                                            <option value="enabled" @selected(setting_enabled('adnet_{{ $__netKey }}_status'))>On</option>
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <textarea name="adnet_{{ $__netKey }}_code" rows="2" placeholder="<script src=&quot;//network.example/script.js&quot;></script>" class="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">{{ setting('adnet_' . $__netKey . '_code', '') }}</textarea>
+                                    </div>
+                                </div>
+                                @endforeach
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-start pt-2 border-t border-slate-100 dark:border-zinc-800">
+                                    <div class="flex items-center justify-between md:col-span-1 p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800">
+                                        <span class="text-xs font-semibold text-slate-800 dark:text-zinc-200">Popunder</span>
+                                        <select name="adnet_popunder_status" class="px-2 py-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-lg text-xs font-medium text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">
+                                            <option value="disabled" @selected(!setting_enabled('adnet_popunder_status'))>Off</option>
+                                            <option value="enabled" @selected(setting_enabled('adnet_popunder_status'))>On</option>
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <textarea name="adnet_popunder_code" rows="2" placeholder="<script>...popunder network script...</script>" class="w-full px-3 py-2 bg-slate-50/70 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-mono text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500">{{ setting('adnet_popunder_code', '') }}</textarea>
+                                        <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">Injected at most once per browser session — keeps popunders from firing on every page view.</p>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Disabled Info State -->
                             <div x-show="webAdsMode === 'disabled'" class="p-8 bg-slate-50/50 dark:bg-zinc-950/20 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl text-center text-slate-500 dark:text-zinc-400 text-xs flex flex-col items-center justify-center gap-2" x-cloak>
                                 <i data-lucide="eye-off" class="w-8 h-8 text-slate-400 dark:text-zinc-600 mb-1"></i>

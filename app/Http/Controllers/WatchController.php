@@ -10,6 +10,7 @@ use App\Models\SeriesLike;
 use App\Models\WatchHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class WatchController extends Controller
 {
@@ -83,7 +84,9 @@ class WatchController extends Controller
         $adLimit = (int) setting('daily_ad_unlock_limit', 3);
         $adUsed = $user ? EpisodeUnlock::where('user_id', $user->id)->where('method', 'ad')->whereDate('created_at', today())->count() : 0;
         $adLeft = max(0, $adLimit - $adUsed);
-        $allowAd = setting('episode_unlock_method', 'coins_ads') === 'coins_ads' && $adLimit > 0;
+        $vastVisible = setting_bool('web_vast_status', true) && trim((string) setting('web_vast_url', '')) !== '' && ads_visible_for_user($user);
+        $allowAd = setting('episode_unlock_method', 'coins_ads') === 'coins_ads' && $adLimit > 0
+            && setting_bool('web_ad_unlock_enabled', true) && $vastVisible;
 
         $similar = Series::where('status', 'active')->where('id', '!=', $series->id)->with('categories')->orderByDesc('id')->take(9)->get();
 
@@ -112,9 +115,10 @@ class WatchController extends Controller
             'similar' => $similar,
             'isFavorited' => in_array($series->id, $favorites, true),
             'isLiked' => $likes,
+            'adMinSeconds' => max(5, (int) setting('web_ad_min_seconds', 15)),
             'vastConfig' => [
-                'enabled' => setting_bool('web_vast_status', true) && trim((string) setting('web_vast_url', '')) !== '',
-                'url' => setting('web_vast_url', ''),
+                'enabled' => $vastVisible,
+                'url' => $vastVisible ? setting('web_vast_url', '') : '',
                 'skipSeconds' => (int) setting('web_vast_skip_seconds', 5),
                 'frequency' => (int) setting('web_vast_frequency', 2),
             ],
@@ -232,6 +236,52 @@ class WatchController extends Controller
         return response()->json(['status' => 'success', 'message' => 'Report submitted successfully!']);
     }
 
+    /**
+     * Issues a one-time ticket for the rewarded "watch an ad to unlock" flow on the web player.
+     */
+    public function adTicket(Request $request, Episode $episode)
+    {
+        $user = $request->user();
+        $series = $episode->series;
+        $vastReady = setting_bool('web_vast_status', true) && trim((string) setting('web_vast_url', '')) !== '';
+        if (! setting_bool('web_ad_unlock_enabled', true) || ! $vastReady || ! ads_visible_for_user($user)) {
+            return response()->json(['status' => false, 'message' => 'Ad unlock is not available right now.'], 422);
+        }
+
+        $needsUnlock = $series
+            && $series->is_premium
+            && $episode->number > (int) $series->free_episodes
+            && ! $user->isVip()
+            && ! EpisodeUnlock::where('user_id', $user->id)->where('episode_id', $episode->id)->exists();
+        if (! $needsUnlock) {
+            return response()->json(['status' => false, 'message' => 'This episode does not need an unlock.'], 422);
+        }
+
+        $limit = (int) setting('daily_ad_unlock_limit', 3);
+        $used = EpisodeUnlock::where('user_id', $user->id)->where('method', 'ad')->whereDate('created_at', today())->count();
+        if ($limit <= 0 || $used >= $limit) {
+            return response()->json(['status' => false, 'message' => 'Daily ad unlock limit reached. Please try again tomorrow.'], 422);
+        }
+
+        $ticket = Str::random(48);
+        DB::table('ad_tickets')->insert([
+            'ticket' => $ticket,
+            'user_id' => $user->id,
+            'type' => 'episode',
+            'target_id' => $episode->id,
+            'rewarded' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'ticket' => $ticket,
+            'min_seconds' => max(5, (int) setting('web_ad_min_seconds', 15)),
+            'vast_url' => (string) setting('web_vast_url', ''),
+        ]);
+    }
+
     public function unlock(Request $request, Episode $episode)
     {
         $user = $request->user();
@@ -254,8 +304,26 @@ class WatchController extends Controller
             $limit = (int) setting('daily_ad_unlock_limit', 3);
             $used = EpisodeUnlock::where('user_id', $user->id)->where('method', 'ad')->whereDate('created_at', today())->count();
             if ($limit <= 0 || $used >= $limit) return $redirect->with('error', 'Daily ad unlock limit reached. Please try again tomorrow.');
+
+            $minSeconds = max(5, (int) setting('web_ad_min_seconds', 15));
+            $ticketCode = (string) $request->input('ticket', '');
+            $ticket = $ticketCode === '' ? null : DB::table('ad_tickets')
+                ->where('ticket', $ticketCode)
+                ->where('user_id', $user->id)
+                ->where('type', 'episode')
+                ->where('target_id', $episode->id)
+                ->where('rewarded', false)
+                ->first();
+            if (!$ticket) {
+                return $redirect->with('error', 'Please watch the ad to unlock this episode.');
+            }
+            $issuedAt = \Illuminate\Support\Carbon::parse($ticket->created_at);
+            if ($issuedAt->gt(now()->subSeconds($minSeconds)) || $issuedAt->lt(now()->subHours(2))) {
+                return $redirect->with('error', 'The ad must be watched for the full time before unlocking. Please try again.');
+            }
+            DB::table('ad_tickets')->where('id', $ticket->id)->update(['rewarded' => true, 'rewarded_at' => now(), 'updated_at' => now()]);
             EpisodeUnlock::create(['user_id' => $user->id, 'episode_id' => $episode->id, 'method' => 'ad', 'coins_spent' => 0]);
-            return $redirect;
+            return $redirect->with('success', 'Episode unlocked!');
         }
 
         // coins

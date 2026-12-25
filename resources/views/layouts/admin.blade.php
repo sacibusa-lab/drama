@@ -72,6 +72,7 @@
                         ['label' => 'Coin Packages', 'icon' => 'coins', 'url' => url('/payments/coin-packages'), 'active' => $is('payments/coin-packages', 'payments/coin-packages/*')],
                         ['label' => 'Membership Packages', 'icon' => 'crown', 'url' => url('/payments/membership-packages'), 'active' => $is('payments/membership-packages', 'payments/membership-packages/*')],
                         ['label' => 'Orders', 'icon' => 'receipt-text', 'url' => url('/payments/orders'), 'active' => $is('payments/orders', 'payments/orders/*')],
+                        ['label' => 'Sponsorships', 'icon' => 'handshake', 'url' => url('/payments/sponsorships'), 'active' => $is('payments/sponsorships', 'payments/sponsorships/*')],
                     ],
                     'System Settings' => [
                         ['label' => 'App Configurations', 'icon' => 'settings', 'url' => url('/settings'), 'active' => $is('settings')],

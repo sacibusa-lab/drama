@@ -159,3 +159,23 @@ country currency — NGN for Nigeria). Charging a package priced in any other cu
   in the AdMob console (Admin → Monetization Settings can relax this if SSV is not configured yet).
 - **Deployment** — keep `APP_DEBUG=false`, `APP_ENV=production` and `SESSION_SECURE_COOKIE=true` in the
   server `.env`.
+## Monetization (ads, VIP, sponsorships)
+
+- **VIP is ad-free** — with `vip_ad_free` on (default), active VIP members skip every ad slot, AdSense,
+  custom/network scripts, the popunder and the VAST player ads (`ads_visible_for_user()` in
+  `app/Support/helpers.php`). Non-VIP viewers see a one-line "Go VIP — remove ads" house banner
+  (`layouts/partials/vip-upsell.blade.php`, text/button configurable, `ad_free_upsell_enabled`).
+- **Ad networks + popunder** — Admin → Settings → Ads Management has head-script fields for Adsterra,
+  Monetag and Ezoic (`adnet_*_status` / `adnet_*_code`) plus a popunder script that is injected at most
+  once per browser session (`sessionStorage` flag `vs_popunder_seen`).
+- **Rewarded web ad unlock** — locked episodes can be unlocked by watching a VAST ad:
+  `POST /watch/{episode}/ad-ticket` issues a one-time `ad_tickets` row and the existing
+  `POST /unlock-episode/{episode}` with `method=ad&ticket=…` only accepts it after
+  `web_ad_min_seconds` (default 15) have passed and never twice. Requires the VAST card
+  (`web_vast_status` + `web_vast_url`) and `web_ad_unlock_enabled`; the daily cap is
+  `daily_ad_unlock_limit`.
+- **Direct sponsorships** — `/advertise` shows the rate card from `sponsor_packages()` with a booking form
+  that creates an `AdBooking` + a `sponsorship` transaction and sends the advertiser to Paystack
+  (`mark_transaction_paid` marks the booking paid and sets the run dates without granting coins/VIP).
+  Admin → Payments → **Sponsorships** lists bookings, lets you mark them pending/paid/canceled and edit
+  the rate card (`sponsor_packages`, `sponsor_page_intro`).

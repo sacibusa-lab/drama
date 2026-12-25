@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AdvertiseController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -47,6 +48,7 @@ Route::middleware('maintenance')->group(function () {
     Route::get('/category/{slug}', [PublicController::class, 'category'])->name('category');
     Route::get('/search', [PublicController::class, 'search'])->name('search');
     Route::get('/p/{slug}', [PublicController::class, 'staticPage'])->name('page');
+    Route::get('/advertise', [AdvertiseController::class, 'index'])->name('advertise');
     Route::get('/lang/{code}', [PublicController::class, 'switchLanguage'])->name('lang');
     Route::get('/watch/{slug}', [WatchController::class, 'show'])->name('watch');
     Route::get('/video-stream', [WatchController::class, 'stream'])->name('video.stream');
@@ -61,7 +63,9 @@ Route::middleware('maintenance')->group(function () {
         Route::put('/watch-progress', [WatchController::class, 'watchProgress'])->name('watch.progress');
         Route::delete('/continue-watching/{series}', [WatchController::class, 'removeHistory'])->name('continue.destroy');
         Route::post('/watch/{episode}/report', [WatchController::class, 'report'])->name('watch.report');
+        Route::post('/watch/{episode}/ad-ticket', [WatchController::class, 'adTicket'])->middleware('throttle:30,1')->name('watch.ad-ticket');
         Route::post('/unlock-episode/{episode}', [WatchController::class, 'unlock'])->name('episode.unlock');
+        Route::post('/advertise', [AdvertiseController::class, 'book'])->middleware('throttle:10,1')->name('advertise.book');
 
         Route::get('/my-account', [AccountController::class, 'myAccount'])->name('my-account');
         Route::post('/my-account/update', [AccountController::class, 'updateProfile'])->name('my-account.update');
@@ -208,6 +212,9 @@ Route::middleware('maintenance')->group(function () {
         Route::post('/payments/membership-packages', [PaymentController::class, 'storeMembershipPackage'])->name('admin.payments.membership-packages.store');
         Route::put('/payments/membership-packages/{package}', [PaymentController::class, 'updateMembershipPackage'])->name('admin.payments.membership-packages.update');
         Route::delete('/payments/membership-packages/{package}', [PaymentController::class, 'destroyMembershipPackage'])->name('admin.payments.membership-packages.destroy');
+        Route::get('/payments/sponsorships', [PaymentController::class, 'sponsorships'])->name('admin.payments.sponsorships');
+        Route::put('/payments/sponsorships/settings', [PaymentController::class, 'updateSponsorshipSettings'])->name('admin.payments.sponsorships.settings');
+        Route::put('/payments/sponsorships/{booking}', [PaymentController::class, 'updateSponsorship'])->name('admin.payments.sponsorships.update');
         Route::get('/payments/orders', [PaymentController::class, 'orders'])->name('admin.payments.orders');
         Route::get('/payments/orders/{transaction}', [PaymentController::class, 'showOrder'])->name('admin.payments.orders.show');
         Route::put('/payments/orders/{transaction}', [PaymentController::class, 'updateOrder'])->name('admin.payments.orders.update');

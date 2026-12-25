@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdBooking;
 use App\Models\CoinPackage;
 use App\Models\MembershipPackage;
 use App\Models\RewardTask;
@@ -362,6 +363,66 @@ class PaymentController extends Controller
         }
         log_activity('update', 'Updated ' . $provider . ' payment gateway settings.', $request->user());
         return back()->with('success', ucfirst(str_replace('_', ' ', $provider)) . ' gateway settings saved.');
+    }
+
+    // ==================== Sponsorships ====================
+
+    public function sponsorships()
+    {
+        return view('admin.payments.sponsorships', [
+            'bookings' => AdBooking::orderByDesc('id')->take(100)->get(),
+            'packages' => sponsor_packages(),
+            'intro' => setting('sponsor_page_intro', 'Reach a young, binge-watching drama audience. Pick a placement, pay online and your ad goes live within 24 hours.'),
+        ]);
+    }
+
+    public function updateSponsorshipSettings(Request $request)
+    {
+        $rows = (array) $request->input('packages', []);
+        $packages = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $key = strtolower(preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($row['key'] ?? ''))) ?: Str::slug($name, '_'));
+            if ($key === '') {
+                $key = 'package_'.(count($packages) + 1);
+            }
+            $packages[] = [
+                'key' => mb_substr($key, 0, 40),
+                'name' => mb_substr($name, 0, 120),
+                'placement' => mb_substr(trim((string) ($row['placement'] ?? '')), 0, 160),
+                'price' => max(0, (float) ($row['price'] ?? 0)),
+                'days' => max(1, (int) ($row['days'] ?? 30)),
+                'note' => mb_substr(trim((string) ($row['note'] ?? '')), 0, 300),
+            ];
+        }
+        if ($packages === []) {
+            return back()->with('error', 'Add at least one sponsorship package.');
+        }
+        setting_put('sponsor_packages', json_encode(array_values($packages)));
+        setting_put('sponsor_page_intro', mb_substr(trim((string) $request->input('sponsor_page_intro', '')), 0, 500));
+        log_activity('update', 'Updated sponsorship packages.', $request->user());
+
+        return back()->with('success', 'Sponsorship packages saved.');
+    }
+
+    public function updateSponsorship(Request $request, AdBooking $booking)
+    {
+        $data = $request->validate(['status' => ['required', 'in:pending,paid,canceled']]);
+        $booking->status = $data['status'];
+        if ($booking->status === 'paid' && ! $booking->starts_at) {
+            $booking->starts_at = now();
+            $booking->ends_at = now()->addDays(max(1, (int) $booking->days));
+        }
+        $booking->save();
+        log_activity('update', 'Sponsorship booking #'.$booking->id.' marked '.$booking->status.'.', $request->user());
+
+        return back()->with('success', 'Booking #'.$booking->id.' updated.');
     }
 
     // ==================== Coin packages ====================
