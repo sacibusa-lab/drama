@@ -42,6 +42,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [AuthController::class, 'reset'])->middleware('throttle:password-reset')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+Route::get('/auth/google', [AuthController::class, 'googleRedirect'])->middleware('throttle:20,1')->name('social.google');
+Route::get('/auth/google/callback', [AuthController::class, 'googleCallback'])->middleware('throttle:20,1')->name('social.google.callback');
+Route::get('/auth/{provider}', [AuthController::class, 'socialStub'])->name('social.stub');
 
 Route::middleware('maintenance')->group(function () {
     Route::get('/', [PublicController::class, 'home'])->name('home');
@@ -55,7 +58,6 @@ Route::middleware('maintenance')->group(function () {
     Route::get('/watch/{slug}', [WatchController::class, 'show'])->name('watch');
     Route::get('/video-stream', [WatchController::class, 'stream'])->name('video.stream');
 
-    Route::get('/auth/{provider}', [AuthController::class, 'socialStub'])->name('social.stub');
 
     Route::get('/my-list', [AccountController::class, 'myList'])->name('my-list');
 

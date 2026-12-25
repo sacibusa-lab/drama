@@ -8,7 +8,7 @@
             <h2 class="text-2xl font-extrabold text-white tracking-tight Outfit">Welcome Back</h2>
             <p class="text-xs text-zinc-500 leading-relaxed font-light">Sign in to your account to enjoy the full short-drama catalog.</p>
         </div>
-        <a href="{{ url('/auth/google') }}" class="w-full py-3 bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-bold rounded-xl transition-colors shadow-lg shadow-white/10 active:scale-98 flex items-center justify-center gap-2">
+        <a href="{{ url('/auth/google') . (request('redirect') ? '?redirect=' . urlencode(request('redirect')) : '') }}" class="w-full py-3 bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-bold rounded-xl transition-colors shadow-lg shadow-white/10 active:scale-98 flex items-center justify-center gap-2">
             <svg class="w-4 h-4" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.7 1.22 9.19 3.61l6.86-6.86C35.88 2.43 30.39 0 24 0 14.62 0 6.51 5.38 2.56 13.22l8.02 6.22C12.43 13.04 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.64-.15-3.21-.43-4.73H24v9.02h12.6c-.54 2.9-2.17 5.36-4.6 7.02l7.06 5.46C43.55 37.11 46.5 31.33 46.5 24.5z"/><path fill="#FBBC05" d="M10.58 28.22c-.48-1.43-.75-2.96-.75-4.52s.27-3.09.75-4.52l-8.02-6.22C.92 16.5 0 20.14 0 23.7c0 3.56.92 7.2 2.56 10.74l8.02-6.22z"/><path fill="#34A853" d="M24 48c6.39 0 11.88-2.11 15.84-5.71l-7.06-5.46c-1.96 1.32-4.47 2.1-8.78 2.1-6.26 0-11.57-3.54-13.42-8.44l-8.02 6.22C6.51 42.62 14.62 48 24 48z"/></svg>
             Continue with Google
         </a>

@@ -128,6 +128,14 @@ country currency — NGN for Nigeria). Charging a package priced in any other cu
   throttled (5–6 attempts/min per email+IP); the mobile API is limited to 120 req/min per user/IP with a
   tighter 20/min limit on the public auth endpoints. Limiter definitions live in
   `AppServiceProvider::configureRateLimiting()`.
+- **Google sign-in (web)** — `GET /auth/google` starts the OAuth 2.0 authorization-code flow and
+  `/auth/google/callback` exchanges the code for an id_token, verifies it with
+  `OpenIdTokenVerifier` (audience = `google_client_id`) and signs the visitor in (new visitors get a
+  user with `provider=google`, verified email and the welcome bonus coins). Configure it in
+  Admin → Settings → Authentication: Google Client ID + Client Secret from Google Cloud Console →
+  Credentials → OAuth client ID (Web application) with authorised redirect URI
+  `https://<your-domain>/auth/google/callback`. `APP_URL` must be the https origin so the redirect
+  URI matches. When it is not configured the login button explains what to add instead of failing.
 - **Two-factor authentication** — TOTP is enforced on both the app API (`/auth/2fa/verify`) and the web
   login (`/login/2fa`); the shared implementation is `App\Support\Totp`.
 - **Social sign-in** — Google ID tokens and Firebase phone tokens are verified against the provider JWKS
