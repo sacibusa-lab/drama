@@ -46,7 +46,7 @@ class PaystackService
                 ->post(self::API_BASE . '/transaction/initialize', [
                     'email' => $email ?: $transaction->user?->email,
                     'amount' => $amount,
-                    'currency' => strtoupper($transaction->currency ?: 'USD'),
+                    'currency' => strtoupper($transaction->currency ?: 'NGN'),
                     'reference' => $transaction->id,
                     'callback_url' => $callbackUrl,
                     'metadata' => [

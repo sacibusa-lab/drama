@@ -30,7 +30,7 @@ class WalletController extends ApiController
                     'name' => $package->name,
                     'coins' => (int) $package->coins,
                     'price_amount' => (float) $package->price_amount,
-                    'price_currency' => $package->price_currency ?: 'USD',
+                    'price_currency' => $package->price_currency ?: 'NGN',
                     'bonus_active' => $active,
                     'bonus_coins' => $active ? (int) $package->bonus_coins : 0,
                     'bonus_ends_at' => $active ? AppPresenter::iso($ends) : null,
@@ -43,7 +43,7 @@ class WalletController extends ApiController
 
     public function membershipPackages()
     {
-        $currency = (string) setting('store_currency', setting('currency', 'USD'));
+        $currency = (string) setting('store_currency', setting('currency', 'NGN'));
         $packages = MembershipPackage::where('is_active', true)->orderBy('sort_order')->orderBy('id')->get()
             ->map(function (MembershipPackage $package) use ($currency) {
                 $starts = $package->promo_starts_at;
@@ -115,12 +115,12 @@ class WalletController extends ApiController
             $name = $package->name;
             $coins = (int) $package->coins;
             $amount = (float) $package->price_amount;
-            $currency = $package->price_currency ?: 'USD';
+            $currency = $package->price_currency ?: 'NGN';
         } else {
             $name = $package->name;
             $coins = 0;
             $amount = (float) $package->effectivePrice();
-            $currency = $package->currency ?: 'USD';
+            $currency = $package->currency ?: 'NGN';
         }
 
         $provider = $data['provider'];
@@ -309,7 +309,7 @@ class WalletController extends ApiController
             'package_name' => $package->name,
             'coins' => $isCoins ? (int) $package->coins : 0,
             'amount' => $isCoins ? (float) $package->price_amount : (float) $package->effectivePrice(),
-            'currency' => $isCoins ? ($package->price_currency ?: 'USD') : ($package->currency ?: 'USD'),
+            'currency' => $isCoins ? ($package->price_currency ?: 'NGN') : ($package->currency ?: 'NGN'),
             'gateway' => $gateway,
             'status' => 'pending',
             'provider_ref' => mb_substr($reference, 0, 190),

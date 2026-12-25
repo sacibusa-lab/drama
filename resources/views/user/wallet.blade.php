@@ -13,7 +13,7 @@
     $defaultId = $defaultPkg?->id;
     $defaultName = $defaultPkg?->name ?? '';
 @endphp
-<div x-data="{ type: '{{ $defaultType }}', id: {{ $defaultId ?? 'null' }}, name: @js($defaultName), amount: {{ (float) $defaultAmount }}, gateway: @js($gateways[0] ?? ''), pick(type, id, name, amount) { this.type = type; this.id = id; this.name = name; this.amount = Number(amount); }, is(type, id) { return this.type === type && this.id === id; }, money(v) { return '$' + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }" class="site-container pt-8 sm:pt-10 pb-16">
+<div x-data="{ type: '{{ $defaultType }}', id: {{ $defaultId ?? 'null' }}, name: @js($defaultName), amount: {{ (float) $defaultAmount }}, gateway: @js($gateways[0] ?? ''), pick(type, id, name, amount) { this.type = type; this.id = id; this.name = name; this.amount = Number(amount); }, is(type, id) { return this.type === type && this.id === id; }, money(v) { return @js(currency_symbol(setting('store_currency', 'NGN'))) + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } }" class="site-container pt-8 sm:pt-10 pb-16">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="text-2xl sm:text-3xl lg:text-[clamp(28px,1.9vw,40px)] font-bold tracking-tight text-white">Top Up</h1>

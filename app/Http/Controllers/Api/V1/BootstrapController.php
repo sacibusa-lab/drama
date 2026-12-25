@@ -165,7 +165,7 @@ class BootstrapController extends ApiController
             'monetization' => [
                 'coin_system_enabled' => setting_bool('coin_system_enabled', true),
                 'episode_unlock_cost' => (int) setting('episode_unlock_cost', 20),
-                'store_currency' => (string) setting('store_currency', setting('currency', 'USD')),
+                'store_currency' => (string) setting('store_currency', setting('currency', 'NGN')),
                 'episode_unlock_method' => (string) setting('episode_unlock_method', 'coins_ads'),
                 'episode_unlock_allow_vip' => setting_bool('episode_unlock_allow_vip', true),
                 'daily_ad_unlock_limit' => (int) setting('daily_ad_unlock_limit', 3),

@@ -1,6 +1,6 @@
 @php
-    $currency = setting('currency', 'USD');
-    $currencySymbols = ['USD' => '$', 'EUR' => '€', 'GBP' => '£', 'TRY' => '₺', 'CAD' => 'C$', 'AUD' => 'A$', 'CHF' => 'Fr', 'JPY' => '¥', 'CNY' => '¥', 'INR' => '₹', 'BRL' => 'R$', 'MYR' => 'RM', 'IDR' => 'Rp', 'RUB' => '₽', 'KRW' => '₩', 'SAR' => '﷼', 'EGP' => 'E£'];
+    $currency = setting('currency', 'NGN');
+    $currencySymbols = ['USD' => '$', 'EUR' => '€', 'GBP' => '£', 'TRY' => '₺', 'CAD' => 'C$', 'AUD' => 'A$', 'CHF' => 'Fr', 'JPY' => '¥', 'CNY' => '¥', 'INR' => '₹', 'NGN' => '₦', 'BRL' => 'R$', 'MYR' => 'RM', 'IDR' => 'Rp', 'RUB' => '₽', 'KRW' => '₩', 'SAR' => '﷼', 'EGP' => 'E£'];
     $currencySymbol = $currencySymbols[$currency] ?? $currency;
 @endphp
 <div x-show="activeTab === 'general'" x-cloak class="space-y-6">

@@ -54,9 +54,9 @@ if (!function_exists('asset_url')) {
 if (!function_exists('currency_symbol')) {
     function currency_symbol(?string $code = null): string
     {
-        $code = $code ?: (setting('currency', 'USD') ?: 'USD');
+        $code = $code ?: (setting('currency', 'NGN') ?: 'NGN');
         return match (strtoupper($code)) {
-            'USD' => '$', 'EUR' => '€', 'GBP' => '£', 'TRY' => '₺', 'CAD' => 'C$', 'AUD' => 'A$',
+            'USD' => '$', 'EUR' => '€', 'GBP' => '£', 'NGN' => '₦', 'TRY' => '₺', 'CAD' => 'C$', 'AUD' => 'A$',
             'CHF' => 'Fr', 'JPY' => '¥', 'CNY' => '¥', 'INR' => '₹', 'BRL' => 'R$', 'MYR' => 'RM',
             'IDR' => 'Rp', 'RUB' => '₽', 'KRW' => '₩', 'SAR' => '﷼', 'EGP' => 'E£', 'AED' => 'AED',
             'KWD' => 'KWD', 'QAR' => 'QAR', 'BHD' => 'BHD', 'OMR' => 'OMR', 'JOD' => 'JOD', 'IQD' => 'IQD',
@@ -69,9 +69,9 @@ if (!function_exists('currency_symbol')) {
 if (!function_exists('money')) {
     function money($amount, ?string $code = null): string
     {
-        $code = strtoupper($code ?: (setting('currency', 'USD') ?: 'USD'));
+        $code = strtoupper($code ?: (setting('currency', 'NGN') ?: 'NGN'));
         $symbol = currency_symbol($code);
-        return in_array($code, ['USD','EUR','GBP','TRY','CAD','AUD','CHF','JPY','CNY','INR','BRL','MYR','IDR','RUB','KRW','SAR','EGP'], true)
+        return in_array($code, ['USD','EUR','GBP','NGN','TRY','CAD','AUD','CHF','JPY','CNY','INR','BRL','MYR','IDR','RUB','KRW','SAR','EGP'], true)
             ? $symbol . number_format((float)$amount, 2)
             : $symbol . ' ' . number_format((float)$amount, 2);
     }

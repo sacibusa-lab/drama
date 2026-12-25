@@ -3,8 +3,8 @@
 @section('content')
 @php
     $currencyGroups = [
-        'Global Currencies' => array_slice(\App\Http\Controllers\Admin\PaymentController::CURRENCIES, 0, 15, true),
-        'Arab Currencies' => array_slice(\App\Http\Controllers\Admin\PaymentController::CURRENCIES, 15, null, true),
+        'Global Currencies' => array_slice(\App\Http\Controllers\Admin\PaymentController::CURRENCIES, 0, 16, true),
+        'Arab Currencies' => array_slice(\App\Http\Controllers\Admin\PaymentController::CURRENCIES, 16, null, true),
     ];
     $plain = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
     $now = now();
@@ -69,7 +69,7 @@
                         @foreach($currencyGroups as $group => $currencies)
                             <optgroup label="{{ $group }}">
                                 @foreach($currencies as $curCode => $curLabel)
-                                    <option value="{{ $curCode }}" {{ $curCode === 'USD' ? 'selected' : '' }}> {{ $curLabel }} </option>
+                                    <option value="{{ $curCode }}" {{ $curCode === setting('store_currency', 'NGN') ? 'selected' : '' }}> {{ $curLabel }} </option>
                                 @endforeach
                             </optgroup>
                         @endforeach
