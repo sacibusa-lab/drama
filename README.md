@@ -102,3 +102,19 @@ Admin → **Settings → Web App (PWA)** controls the on-site prompts and push d
 
 
 
+## Payments — Paystack currency
+
+Paystack only charges in the currency enabled on the merchant account (usually the account's
+country currency — NGN for Nigeria). Charging a package priced in any other currency fails with
+`Currency not supported by merchant`.
+
+- Admin → **Payment Gateways → Paystack → Currency** shows which currencies the store and its
+  packages use, and **Check Paystack currency** asks Paystack (`GET /balance`) which currencies the
+  account can charge in. When they differ, **Switch to NGN** (or whichever currency Paystack reports)
+  moves the store currency plus every coin/VIP package in one click — amounts are left unchanged.
+- `PaystackService::initialize()` reports a readable message when Paystack rejects the currency, and
+  checkout stops before calling Paystack when the merchant currency is already known to differ.
+- The Paystack callback and webhook refuse to mark an order paid when Paystack reports a different
+  currency than the order.
+- Migration `2026_12_25_130000_convert_legacy_usd_data_to_ngn` converts leftover USD settings and
+  packages from earlier clones to NGN.

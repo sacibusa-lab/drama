@@ -42,6 +42,10 @@
         'google_play' => ['name' => 'Google Play Billing', 'logo' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 3.2 13.4 12l-8.8 8.8c-.4-.2-.6-.6-.6-1.1V4.3c0-.5.2-.9.6-1.1Z" fill="#00d26a"/><path d="m16.4 9-3 3 3 3 3.4-1.9c1-.6 1-1.6 0-2.2Z" fill="#ffc107"/><path d="M4.6 3.2c.3-.2.8-.2 1.2 0L16.4 9l-3 3Z" fill="#00b0ff"/><path d="M4.6 20.8 13.4 12l3 3-10.6 5.8c-.4.2-.9.2-1.2 0Z" fill="#ff3d57"/></svg>', 'logo_dark' => false, 'platforms' => ['android']],
         'app_store' => ['name' => 'Apple In-App Purchase', 'logo' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.6ZM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>', 'logo_dark' => true, 'platforms' => ['ios']],
     ];
+    $psCurrency = $paystackCurrency ?? ['supported' => [], 'checked_at' => null, 'store' => [], 'mismatches' => [], 'labels' => []];
+    $psSupported = (array) ($psCurrency['supported'] ?? []);
+    $psStore = (array) ($psCurrency['store'] ?? []);
+    $psMismatch = (array) ($psCurrency['mismatches'] ?? []);
     $deepLinkScheme = trim((string) ($gwCfg['deep_link']['deep_link_scheme'] ?? '')) ?: 'dramereel';
     $storeWebhookToken = trim((string) setting('store_webhook_token', ''));
     $googlePlayNotifyUrl = url('/api/webhooks/store/google-play') . ($storeWebhookToken !== '' ? '?token=••••••••' : '');
@@ -826,6 +830,32 @@
                                     <button type="button" @click="navigator.clipboard && navigator.clipboard.writeText('{{ str_replace('/', '\/', url('/api/webhooks/paystack')) }}'); done = true; setTimeout(() => done = false, 1500)">
                                         <i data-lucide="copy" x-show="!done"></i><i data-lucide="check" x-show="done" x-cloak></i><span x-text="done ? 'Copied' : 'Copy'">Copy</span>
                                     </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pg-row">
+                            <div class="pg-row-label"><h3>Currency</h3><p>Paystack only charges in the currency enabled on your Paystack account. Packages set to any other currency fail with "Currency not supported by merchant".</p></div>
+                            <div class="pg-row-body">
+                                <div class="text-xs text-slate-700 dark:text-zinc-300 space-y-1.5">
+                                    <div><span class="text-slate-500 dark:text-zinc-400">Store &amp; packages:</span> <b class="font-mono">{{ implode(', ', $psStore) ?: '—' }}</b></div>
+                                    @if($psSupported)
+                                        <div><span class="text-slate-500 dark:text-zinc-400">Paystack account charges in:</span> <b class="font-mono">{{ implode(', ', $psSupported) }}</b>@if(!empty($psCurrency['checked_at']))<span class="text-[11px] text-slate-400"> · checked {{ \Illuminate\Support\Carbon::parse($psCurrency['checked_at'])->diffForHumans() }}</span>@endif</div>
+                                    @else
+                                        <div class="text-slate-500 dark:text-zinc-400">Not checked yet — run the check to see which currency your Paystack account can charge in.</div>
+                                    @endif
+                                </div>
+                                @if($psMismatch)
+                                    <div class="pg-note" style="color: var(--warn)">
+                                        <i data-lucide="triangle-alert"></i>
+                                        <span>{{ implode(', ', $psMismatch) }} is not accepted by this Paystack account. Switch the store and every coin/VIP package to {{ $psSupported[0] ?? '' }} to fix checkout — amounts stay the same.</span>
+                                    </div>
+                                @endif
+                                <div class="flex flex-wrap items-center gap-2 mt-4">
+                                    <button type="submit" formaction="{{ url('/payments/gateways/paystack/currency-check') }}" formmethod="POST" class="pg-btn pg-btn-ghost"><i data-lucide="refresh-cw"></i>Check Paystack currency</button>
+                                    @if($psMismatch && $psSupported)
+                                        <button type="submit" name="currency" value="{{ $psSupported[0] }}" formaction="{{ url('/payments/gateways/paystack/currency-apply') }}" formmethod="POST" class="pg-btn"><i data-lucide="arrow-right-left"></i>Switch to {{ $psSupported[0] }}</button>
+                                    @endif
                                 </div>
                             </div>
                         </div>

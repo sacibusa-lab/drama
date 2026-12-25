@@ -7,6 +7,7 @@ use App\Models\CoinPackage;
 use App\Models\MembershipPackage;
 use App\Models\RewardTask;
 use App\Models\Transaction;
+use App\Services\PaystackService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -278,7 +279,47 @@ class PaymentController extends Controller
         return view('admin.payments.gateways', [
             'gateways' => $this->gatewaysConfig(),
             'required' => self::GATEWAY_REQUIRED_FIELDS,
+            'paystackCurrency' => [
+                'supported' => PaystackService::merchantCurrencies(),
+                'checked_at' => PaystackService::merchantCheckedAt(),
+                'store' => PaystackService::storeCurrencies(),
+                'mismatches' => PaystackService::currencyMismatches(),
+                'labels' => PaystackService::CURRENCY_LABELS,
+            ],
         ]);
+    }
+
+    public function checkPaystackCurrency(Request $request)
+    {
+        $result = PaystackService::detectMerchantCurrencies($request->input('paystack_secret_key'));
+        if (! $result['status']) {
+            return back()->with('error', $result['message']);
+        }
+        $accepted = implode(', ', $result['currencies']);
+        log_activity('update', 'Checked Paystack merchant currency: '.$accepted.'.', $request->user());
+        $mismatches = PaystackService::currencyMismatches();
+        if ($mismatches !== []) {
+            return back()->with('error', 'Your Paystack account charges in '.$accepted.', but the store is set to '.implode(', ', $mismatches).'. Switch it below to fix "Currency not supported by merchant".');
+        }
+
+        return back()->with('success', 'Paystack account charges in '.$accepted.' — matches your store currency.');
+    }
+
+    public function applyPaystackCurrency(Request $request)
+    {
+        $data = $request->validate(['currency' => ['required', 'string', 'max:3']]);
+        $currency = strtoupper(trim($data['currency']));
+        $supported = PaystackService::merchantCurrencies();
+        if ($supported === []) {
+            $supported = PaystackService::detectMerchantCurrencies()['currencies'];
+        }
+        if ($supported !== [] && ! in_array($currency, $supported, true)) {
+            return back()->with('error', $currency.' is not supported by your Paystack account ('.implode(', ', $supported).').');
+        }
+        PaystackService::applyStoreCurrency($currency);
+        log_activity('update', 'Switched store currency to '.$currency.' to match Paystack.', $request->user());
+
+        return back()->with('success', 'Store currency, coin packages and VIP packages switched to '.$currency.'. Amounts were left unchanged.');
     }
 
     private function gatewaysConfig(): array
@@ -312,8 +353,13 @@ class PaymentController extends Controller
             }
             $entry[$field] = $value;
         }
+        $previousSecret = (string) ($config[$provider]['paystack_secret_key'] ?? '');
         $config[$provider] = $entry;
         setting_put('payment_gateways', json_encode($config));
+        if ($provider === 'paystack' && $previousSecret !== (string) ($entry['paystack_secret_key'] ?? '')) {
+            setting_put('paystack_merchant_currencies', '');
+            setting_put('paystack_merchant_checked_at', '');
+        }
         log_activity('update', 'Updated ' . $provider . ' payment gateway settings.', $request->user());
         return back()->with('success', ucfirst(str_replace('_', ' ', $provider)) . ' gateway settings saved.');
     }

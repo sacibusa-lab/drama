@@ -194,6 +194,8 @@ Route::middleware('maintenance')->group(function () {
         Route::put('/payments/referrals', [PaymentController::class, 'updateReferrals'])->name('admin.payments.referrals.update');
         Route::get('/payments/gateways', [PaymentController::class, 'gateways'])->name('admin.payments.gateways');
         Route::post('/payments/gateways/env', [PaymentController::class, 'updateGatewayEnv'])->name('admin.payments.gateways.env');
+        Route::post('/payments/gateways/paystack/currency-check', [PaymentController::class, 'checkPaystackCurrency'])->name('admin.payments.gateways.paystack.check');
+        Route::post('/payments/gateways/paystack/currency-apply', [PaymentController::class, 'applyPaystackCurrency'])->name('admin.payments.gateways.paystack.apply');
         Route::get('/payments/coin-packages', [PaymentController::class, 'coinPackages'])->name('admin.payments.coin-packages');
         Route::post('/payments/coin-packages', [PaymentController::class, 'storeCoinPackage'])->name('admin.payments.coin-packages.store');
         Route::put('/payments/coin-packages/{package}', [PaymentController::class, 'updateCoinPackage'])->name('admin.payments.coin-packages.update');

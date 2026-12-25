@@ -105,7 +105,13 @@ class WebhookController extends Controller
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         if ($event === 'charge.success' && !empty($data['reference'])) {
             $tx = Transaction::find((string) $data['reference']);
-            if ($tx && $tx->status !== 'paid') {
+            $paidCurrency = strtoupper((string) ($data['currency'] ?? ''));
+            $expectedCurrency = strtoupper((string) ($tx?->currency ?? ''));
+            $currencyMismatch = $paidCurrency !== '' && $expectedCurrency !== '' && $paidCurrency !== $expectedCurrency;
+            if ($currencyMismatch) {
+                log_activity('webhook', 'Paystack currency mismatch for ' . $tx->id . ': order ' . $expectedCurrency . ', paid ' . $paidCurrency . '.');
+            }
+            if ($tx && $tx->status !== 'paid' && ! $currencyMismatch) {
                 $paid = (int) ($data['amount'] ?? 0);
                 $expected = (int) round((float) $tx->amount * 100);
                 if ($paid === 0 || $paid >= $expected) {

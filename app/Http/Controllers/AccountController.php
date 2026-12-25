@@ -199,6 +199,10 @@ class AccountController extends Controller
         if ($transaction->user_id !== $request->user()->id) abort(403);
         if ($transaction->status !== 'pending') return redirect('/wallet');
         if ($transaction->gateway === 'paystack') {
+            $supported = PaystackService::merchantCurrencies();
+            if ($supported !== [] && ! in_array(strtoupper((string) $transaction->currency), $supported, true)) {
+                return redirect('/wallet')->with('error', PaystackService::currencyErrorMessage((string) $transaction->currency));
+            }
             $result = PaystackService::initialize($transaction, route('wallet.paystack.callback'), $request->user()->email);
             if (!empty($result['status']) && !empty($result['authorization_url'])) {
                 return redirect()->away($result['authorization_url']);
@@ -226,6 +230,12 @@ class AccountController extends Controller
         $data = $result['data'];
         $status = strtolower((string) ($data['status'] ?? ''));
         if ($status === 'success') {
+            $paidCurrency = strtoupper((string) ($data['currency'] ?? ''));
+            $expectedCurrency = strtoupper((string) $transaction->currency);
+            if ($paidCurrency !== '' && $expectedCurrency !== '' && $paidCurrency !== $expectedCurrency) {
+                log_activity('payment', 'Paystack currency mismatch for ' . $transaction->id . ': order ' . $expectedCurrency . ', paid ' . $paidCurrency . '.');
+                return redirect('/wallet')->with('error', 'Payment currency does not match this order, so it was not credited. Contact support with reference ' . $transaction->id . '.');
+            }
             $paidAmount = (int) ($data['amount'] ?? 0);
             $expected = (int) round((float) $transaction->amount * 100);
             if ($paidAmount > 0 && $paidAmount < $expected) {
