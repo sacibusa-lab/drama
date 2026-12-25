@@ -59,7 +59,7 @@ class PwaTest extends TestCase
         $this->assertStringContainsString('rel="manifest"', $html);
         $this->assertStringContainsString('manifest.webmanifest', $html);
         $this->assertStringContainsString('<meta name="theme-color" content="#e11d48">', $html);
-        $this->assertStringContainsString("serviceWorker.register('/sw.js'", $html);
+        $this->assertStringContainsString("serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })", $html);
         $this->assertStringContainsString('apple-touch-icon', $html);
     }
 

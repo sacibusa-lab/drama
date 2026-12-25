@@ -403,6 +403,8 @@
     <script>
         window.__pwa = {
             installEnabled: @json($pwaInstallEnabled),
+            iosHint: @json(setting('pwa_install_ios_hint', 'Tap Share then “Add to Home Screen”.')),
+            androidHint: @json(setting('pwa_install_android_hint', 'Open the browser menu (⋮) and tap Add to Home screen.')),
             pushPromptEnabled: @json($pwaPushPromptEnabled),
             vapidPublicKey: @json($pwaPushReady ? (string) setting('web_push_vapid_public', '') : ''),
             subscribeUrl: @json(url('/push/subscribe')),
@@ -470,26 +472,36 @@
             var installAction = document.getElementById('pwa-install-action');
             var installClose = document.getElementById('pwa-install-close');
             var deferredPrompt = null;
-            var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+            var ua = navigator.userAgent || '';
+            var isIos = /iphone|ipad|ipod/i.test(ua);
+            var isAndroid = /android/i.test(ua);
+            var isInApp = /(FBAN|FBAV|FB_IAB|Instagram|TikTok|Line\/|MicroMessenger|; wv\))/i.test(ua);
             function showInstall() { if (installBanner) installBanner.hidden = false; }
             function hideInstall() { if (installBanner) installBanner.hidden = true; }
             if (installBanner && cfg.installEnabled && !standalone && !dismissed('pwa_install_dismissed')) {
-                var revealInstall = function () {
-                    if (isIos) {
-                        if (installHint) installHint.hidden = false;
-                        if (installAction) installAction.style.display = 'none';
-                        showInstall();
-                    } else {
-                        showInstall();
-                    }
+                var showManualInstall = function (hintText) {
+                    if (installHint) { installHint.textContent = hintText || ''; installHint.hidden = !hintText; }
+                    if (installAction) installAction.style.display = 'none';
+                    showInstall();
+                };
+                var showNativeInstall = function () {
+                    if (installHint) installHint.hidden = true;
+                    if (installAction) installAction.style.display = '';
+                    showInstall();
                 };
                 whenConsentResolved(function () {
-                    if (isIos) { revealInstall(); }
+                    if (isIos) { showManualInstall(cfg.iosHint); return; }
+                    if (isInApp) { showManualInstall('Open this page in Chrome or Safari to install the app.'); return; }
                     window.addEventListener('beforeinstallprompt', function (event) {
                         event.preventDefault();
                         deferredPrompt = event;
-                        revealInstall();
+                        showNativeInstall();
                     });
+                    if (isAndroid) {
+                        setTimeout(function () {
+                            if (!deferredPrompt && !dismissed('pwa_install_dismissed')) { showManualInstall(cfg.androidHint); }
+                        }, 4000);
+                    }
                 });
                 window.addEventListener('appinstalled', function () { dismiss('pwa_install_dismissed'); hideInstall(); });
                 if (installAction) {
@@ -571,7 +583,7 @@
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+                navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
             });
         }
     </script>

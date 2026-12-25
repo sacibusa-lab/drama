@@ -23,3 +23,16 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Service worker and offline page must never be cached for long, otherwise new
+# versions of the app shell (and web push handlers) never reach installed apps.
+<IfModule mod_headers.c>
+    <Files "sw.js">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Service-Worker-Allowed "/"
+    </Files>
+    <Files "offline.html">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </Files>
+</IfModule>

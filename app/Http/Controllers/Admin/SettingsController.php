@@ -96,6 +96,7 @@ class SettingsController extends Controller
             'pwa_install_text' => ['nullable', 'string', 'max:240'],
             'pwa_install_button' => ['nullable', 'string', 'max:40'],
             'pwa_install_ios_hint' => ['nullable', 'string', 'max:160'],
+            'pwa_install_android_hint' => ['nullable', 'string', 'max:160'],
             'web_push_prompt_title' => ['nullable', 'string', 'max:80'],
             'web_push_prompt_text' => ['nullable', 'string', 'max:240'],
             'web_push_prompt_button' => ['nullable', 'string', 'max:40'],

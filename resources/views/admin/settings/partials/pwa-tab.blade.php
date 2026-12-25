@@ -56,9 +56,13 @@
                             <textarea name="pwa_install_text" rows="2" maxlength="240" placeholder="Add {{ $pwaBrand }} to your home screen for quick access to new episodes." class="{{ $pwaInput }}">{{ setting('pwa_install_text', 'Add ' . $pwaBrand . ' to your home screen — watch new episodes faster, even on the go.') }}</textarea>
                             <p class="text-[10px] text-slate-500 mt-1">Shown in the banner. Chrome/Edge show the native install dialog; iPhone/iPad users see the hint below.</p>
                         </div>
-                        <div class="md:col-span-2">
+                        <div>
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">iPhone / iPad hint</label>
                             <input type="text" name="pwa_install_ios_hint" maxlength="160" value="{{ setting('pwa_install_ios_hint', 'Tap Share then “Add to Home Screen”.') }}" class="{{ $pwaInput }}" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Android hint (when no install dialog)</label>
+                            <input type="text" name="pwa_install_android_hint" maxlength="160" value="{{ setting('pwa_install_android_hint', 'Open the browser menu (⋮) and tap Add to Home screen.') }}" class="{{ $pwaInput }}" />
                         </div>
                     </div>
                 </div>

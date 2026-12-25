@@ -74,7 +74,9 @@ The Laravel site is installable as a Progressive Web App:
   `python3 tools/generate_pwa_icons.py`; colours live at the top of that script so they can match the
   Brand colors setting.
 - `resources/views/layouts/public.blade.php` links the manifest, theme-color/Apple meta tags and registers
-  the service worker.
+  the service worker with `updateViaCache: 'none'`; `public/.htaccess` sends `no-cache` for `/sw.js` and
+  `/offline.html` so a stale edge/browser cache can never pin an old service worker. When deploying behind
+  Cloudflare, purge the cached `/sw.js` (or everything) after a release.
 
 Install from Chrome/Edge ("Install app" in the address bar / menu) or "Add to Home Screen" on iOS/Android.
 PWA installability requires HTTPS in production (localhost works for testing).
