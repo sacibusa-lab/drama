@@ -197,4 +197,5 @@
 
         <!-- Web App (PWA) Tab -->
         @include('admin.settings.partials.pwa-tab')
+    </div>
 @endsection

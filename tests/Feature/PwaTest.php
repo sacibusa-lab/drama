@@ -248,6 +248,27 @@ class PwaTest extends TestCase
         $this->assertStringContainsString('Web Push (installed site)', $push);
     }
 
+    public function test_web_app_tab_panel_sits_inside_the_settings_alpine_scope(): void
+    {
+        $html = $this->actingAs($this->makeAdmin())->get('/settings?tab=pwa')->assertOk()->getContent();
+
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($html);
+        libxml_clear_errors();
+        $panel = (new \DOMXPath($dom))->query("//*[@x-show=\"activeTab === 'pwa'\"]")->item(0);
+        $this->assertNotNull($panel, 'The Web App (PWA) tab panel is missing from the settings page.');
+
+        $scoped = false;
+        for ($node = $panel->parentNode; $node; $node = $node->parentNode) {
+            if ($node instanceof \DOMElement && str_contains((string) $node->getAttribute('x-data'), 'activeTab')) {
+                $scoped = true;
+                break;
+            }
+        }
+        $this->assertTrue($scoped, 'The Web App (PWA) tab panel is outside the Alpine scope that owns activeTab.');
+    }
+
     private function makeAdmin(): User
     {
         $admin = new User();
