@@ -76,33 +76,12 @@ class AccountController extends Controller
 
     private function generateTotpSecret(int $length = 16): string
     {
-        $chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-        $secret = '';
-        for ($i = 0; $i < $length; $i++) $secret .= $chars[random_int(0, strlen($chars) - 1)];
-        return $secret;
+        return Totp::secret($length);
     }
 
     private function verifyTotp(string $secret, string $code): bool
     {
-        $base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-        $bits = '';
-        foreach (str_split(strtoupper($secret)) as $c) {
-            $pos = strpos($base32, $c);
-            if ($pos === false) continue;
-            $bits .= str_pad(decbin($pos), 5, '0', STR_PAD_LEFT);
-        }
-        $key = '';
-        foreach (str_split($bits, 8) as $byte) {
-            if (strlen($byte) === 8) $key .= chr(bindec($byte));
-        }
-        $timeSlice = intdiv(time(), 30);
-        foreach ([$timeSlice - 1, $timeSlice, $timeSlice + 1] as $slice) {
-            $hash = hash_hmac('sha1', pack('N*', 0) . pack('N*', $slice), $key, true);
-            $offset = ord($hash[19]) & 0x0F;
-            $value = ((ord($hash[$offset]) & 0x7F) << 24) | ((ord($hash[$offset + 1]) & 0xFF) << 16) | ((ord($hash[$offset + 2]) & 0xFF) << 8) | (ord($hash[$offset + 3]) & 0xFF);
-            if (str_pad((string)($value % 1000000), 6, '0', STR_PAD_LEFT) === str_pad($code, 6, '0', STR_PAD_LEFT)) return true;
-        }
-        return false;
+        return Totp::verify($secret, $code);
     }
 
     public function enable2fa(Request $request)

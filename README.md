@@ -122,3 +122,40 @@ country currency — NGN for Nigeria). Charging a package priced in any other cu
   currency than the order.
 - Migration `2026_12_25_130000_convert_legacy_usd_data_to_ngn` converts leftover USD settings and
   packages from earlier clones to NGN.
+## Security notes
+
+- **Rate limits** — web `/login`, `/login/2fa`, `/register`, `/forgot-password` and `/reset-password` are
+  throttled (5–6 attempts/min per email+IP); the mobile API is limited to 120 req/min per user/IP with a
+  tighter 20/min limit on the public auth endpoints. Limiter definitions live in
+  `AppServiceProvider::configureRateLimiting()`.
+- **Two-factor authentication** — TOTP is enforced on both the app API (`/auth/2fa/verify`) and the web
+  login (`/login/2fa`); the shared implementation is `App\Support\Totp`.
+- **Social sign-in** — Google ID tokens and Firebase phone tokens are verified against the provider JWKS
+  (RS256 signature, `exp`, `iss`, `aud`) by `App\Services\OpenIdTokenVerifier` before any account is
+  created or logged in. Set `google_client_id` / `firebase_project_id` so the audience check is enforced.
+- **Admin permissions** — `AdminMiddleware` maps every admin section to a permission
+  (`view_users`, `manage_settings`, `manage_payments`, `manage_series`, `manage_media`,
+  `view_support_tickets`, …). `super_admin` and `admin` have full access; `moderator`, `editor`,
+  `support` and custom roles only get what their role grants.
+- **Payment webhooks** — Paystack (HMAC), Stripe (`Stripe-Signature`), Razorpay (`X-Razorpay-Signature`),
+  Flutterwave (`verif-hash`) and PayPal (verify-webhook-signature API) are signature checked, and
+  `/api/webhooks/store/*` requires `?token=` matching `store_webhook_token`. Store receipt verification
+  fails closed when Google/Apple credentials are missing.
+- **Episode media** — `public/storage/media/.htaccess` denies direct downloads of video/audio files; they
+  are only served by the signed `/video-stream` URL. On nginx add the equivalent:
+
+  ```nginx
+  location ~* ^/storage/media/.*\.(mp4|m4v|mov|mkv|webm|avi|ts|m3u8|mp3|m4a)$ { deny all; }
+  ```
+
+  Purge the CDN cache for `/storage/media/` after enabling this.
+- **Tokens & cookies** — Sanctum tokens expire after 30 days (`SANCTUM_TOKEN_EXPIRATION`, minutes) and
+  expired tokens are pruned nightly (`sanctum:prune-expired`); the session cookie defaults to `secure`
+  whenever `APP_URL` is https. Passwords must be at least 8 characters.
+- **Security headers** — `App\Http\Middleware\SecurityHeaders` adds `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` to web and API responses.
+- **Ad rewards** — `ad_ssv_required` now defaults to `1`: an episode/task ad reward is only granted after
+  AdMob's SSV callback confirms the view. Add `https://<your-domain>/api/v1/ads/admob/ssv` as the SSV URL
+  in the AdMob console (Admin → Monetization Settings can relax this if SSV is not configured yet).
+- **Deployment** — keep `APP_DEBUG=false`, `APP_ENV=production` and `SESSION_SECURE_COOKIE=true` in the
+  server `.env`.

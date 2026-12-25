@@ -6,11 +6,29 @@ use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Services\PaystackService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class WebhookController extends Controller
 {
+    private function gatewayConfig(string $gateway): array
+    {
+        return (array) (payment_gateways_config()[$gateway] ?? []);
+    }
+
+    private function reject(string $gateway): \Illuminate\Http\JsonResponse
+    {
+        log_activity('webhook', ucfirst($gateway).' webhook rejected (invalid or missing signature).');
+
+        return response()->json(['status' => 'invalid signature'], 401);
+    }
+
     public function stripe(Request $request)
     {
+        $secret = trim((string) ($this->gatewayConfig('stripe')['stripe_webhook_secret'] ?? ''));
+        if (! $this->verifyStripeSignature($request->getContent(), $request->header('Stripe-Signature'), $secret)) {
+            return $this->reject('stripe');
+        }
+
         $payload = $request->all();
         $object = $payload['data']['object'] ?? $payload;
         $txId = $object['metadata']['transaction_id'] ?? ($object['client_reference_id'] ?? ($payload['transaction_id'] ?? null));
@@ -25,6 +43,10 @@ class WebhookController extends Controller
 
     public function paypal(Request $request)
     {
+        if (! $this->verifyPaypalSignature($request)) {
+            return $this->reject('paypal');
+        }
+
         $payload = $request->all();
         $resource = $payload['resource'] ?? [];
         $txId = $resource['custom_id'] ?? ($resource['purchase_units'][0]['custom_id'] ?? ($payload['transaction_id'] ?? $request->query('transaction_id')));
@@ -38,11 +60,12 @@ class WebhookController extends Controller
 
     public function flutterwave(Request $request)
     {
-        $expected = setting('flutterwave_webhook_hash', '');
-        $provided = $request->header('verif-hash');
-        if ($expected && $provided && !hash_equals((string) $expected, (string) $provided)) {
-            return response()->json(['status' => 'invalid signature'], 401);
+        $expected = trim((string) ($this->gatewayConfig('flutterwave')['flutterwave_webhook_hash'] ?? ($this->gatewayConfig('flutterwave')['webhook_hash'] ?? '')));
+        $provided = (string) $request->header('verif-hash');
+        if ($expected === '' || $provided === '' || ! hash_equals($expected, $provided)) {
+            return $this->reject('flutterwave');
         }
+
         $payload = $request->all();
         $txId = $payload['data']['tx_ref'] ?? ($payload['tx_ref'] ?? ($payload['transaction_id'] ?? null));
         if ($txId) {
@@ -55,6 +78,12 @@ class WebhookController extends Controller
 
     public function razorpay(Request $request)
     {
+        $secret = trim((string) ($this->gatewayConfig('razorpay')['razorpay_webhook_secret'] ?? ''));
+        $signature = (string) $request->header('X-Razorpay-Signature');
+        if ($secret === '' || $signature === '' || ! hash_equals(hash_hmac('sha256', $request->getContent(), $secret), $signature)) {
+            return $this->reject('razorpay');
+        }
+
         $payload = $request->all();
         $entity = $payload['payload']['payment']['entity'] ?? [];
         $txId = $entity['notes']['transaction_id'] ?? ($entity['order_id'] ?? ($payload['transaction_id'] ?? null));
@@ -68,6 +97,10 @@ class WebhookController extends Controller
 
     public function googlePlay(Request $request)
     {
+        if (! $this->verifyStoreToken($request)) {
+            return $this->reject('google play');
+        }
+
         $payload = $request->all();
         $messageData = $payload['message']['data'] ?? null;
         $data = $messageData ? json_decode(base64_decode($messageData), true) : $payload;
@@ -82,6 +115,10 @@ class WebhookController extends Controller
 
     public function appStore(Request $request)
     {
+        if (! $this->verifyStoreToken($request)) {
+            return $this->reject('app store');
+        }
+
         $payload = $request->all();
         $txId = $payload['transaction_id'] ?? ($payload['data']['transaction_id'] ?? $request->query('transaction_id'));
         if ($txId) {
@@ -135,5 +172,90 @@ class WebhookController extends Controller
         }
         log_activity('webhook', 'Paystack webhook received: ' . ($event ?: 'unknown'));
         return response()->json(['received' => true]);
+    }
+
+    /**
+     * Stripe signs "timestamp.payload" with the endpoint's signing secret:
+     * Stripe-Signature: t=1700000000,v1=hexhmac[,v1=...]
+     */
+    private function verifyStripeSignature(string $payload, ?string $header, string $secret): bool
+    {
+        if ($secret === '' || ! $header) {
+            return false;
+        }
+        $timestamp = null;
+        $signatures = [];
+        foreach (explode(',', $header) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
+            if ($key === 't') {
+                $timestamp = $value;
+            } elseif ($key === 'v1') {
+                $signatures[] = $value;
+            }
+        }
+        if (! $timestamp || $signatures === []) {
+            return false;
+        }
+        $expected = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function verifyPaypalSignature(Request $request): bool
+    {
+        $config = $this->gatewayConfig('paypal');
+        $clientId = trim((string) ($config['paypal_client_id'] ?? ''));
+        $clientSecret = trim((string) ($config['paypal_client_secret'] ?? ''));
+        $webhookId = trim((string) ($config['paypal_webhook_id'] ?? ''));
+        if ($clientId === '' || $clientSecret === '' || $webhookId === '') {
+            return false;
+        }
+        $headers = [
+            'auth_algo' => (string) $request->header('PAYPAL-AUTH-ALGO'),
+            'cert_url' => (string) $request->header('PAYPAL-CERT-URL'),
+            'transmission_id' => (string) $request->header('PAYPAL-TRANSMISSION-ID'),
+            'transmission_sig' => (string) $request->header('PAYPAL-TRANSMISSION-SIG'),
+            'transmission_time' => (string) $request->header('PAYPAL-TRANSMISSION-TIME'),
+        ];
+        if (in_array('', $headers, true)) {
+            return false;
+        }
+        $base = strtolower((string) ($config['paypal_mode'] ?? 'live')) === 'sandbox'
+            ? 'https://api-m.sandbox.paypal.com'
+            : 'https://api-m.paypal.com';
+        try {
+            $token = Http::asForm()->withBasicAuth($clientId, $clientSecret)->timeout(15)
+                ->post($base.'/v1/oauth2/token', ['grant_type' => 'client_credentials'])
+                ->json('access_token');
+            if (! $token) {
+                return false;
+            }
+            $verification = Http::withToken($token)->timeout(15)
+                ->post($base.'/v1/notifications/verify-webhook-signature', $headers + [
+                    'webhook_id' => $webhookId,
+                    'webhook_event' => $request->all(),
+                ])
+                ->json('verification_status');
+
+            return strtoupper((string) $verification) === 'SUCCESS';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function verifyStoreToken(Request $request): bool
+    {
+        $expected = trim((string) setting('store_webhook_token', ''));
+        $provided = (string) ($request->query('token') ?? $request->header('X-Store-Token', ''));
+        if ($expected === '' || $provided === '') {
+            return false;
+        }
+
+        return hash_equals($expected, $provided);
     }
 }

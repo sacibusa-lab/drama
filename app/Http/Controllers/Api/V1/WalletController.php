@@ -258,7 +258,8 @@ class WalletController extends ApiController
             return $this->fail('The Google Play purchase could not be verified.', 422);
         }
         if ($result === null) {
-            log_activity('payment', 'Google Play purchase accepted without server verification (verifier not configured).', $user);
+            log_activity('payment', 'Google Play purchase rejected: server verification is not configured.', $user);
+            return $this->fail('Store purchases cannot be verified on this server right now.', 422);
         }
 
         $this->grantStorePurchase($user, $package, 'google_play', $data['purchase_token']);
@@ -288,7 +289,8 @@ class WalletController extends ApiController
             return $this->fail('The App Store receipt could not be verified.', 422);
         }
         if ($result === null) {
-            log_activity('payment', 'App Store receipt accepted without server verification (verifier not configured).', $user);
+            log_activity('payment', 'App Store receipt rejected: server verification is not configured.', $user);
+            return $this->fail('Store purchases cannot be verified on this server right now.', 422);
         }
 
         $this->grantStorePurchase($user, $package, 'app_store', $data['receipt_data']);

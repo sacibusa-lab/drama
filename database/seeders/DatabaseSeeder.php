@@ -142,7 +142,7 @@ class DatabaseSeeder extends Seeder
             'episode_unlock_method' => 'coins_ads',
             'episode_unlock_allow_vip' => '1',
             'daily_ad_unlock_limit' => '3',
-            'ad_ssv_required' => '0',
+            'ad_ssv_required' => '1',
             'web_ad_provider' => 'adsense',
             'web_ad_type' => 'rewarded_video',
             'rewards_enabled' => '1',

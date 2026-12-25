@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -35,15 +36,74 @@ class AuthController extends Controller
             return back()->withErrors(['email' => 'Your account has been suspended. Please contact support.']);
         }
 
+        $redirect = $this->safeRedirect($request);
+
+        if ($user->two_factor_confirmed_at) {
+            Auth::logout();
+            $request->session()->put('login.2fa', [
+                'user_id' => $user->id,
+                'remember' => $request->boolean('remember'),
+                'redirect' => $redirect,
+            ]);
+
+            return redirect('/login/2fa');
+        }
+
         $request->session()->regenerate();
         $user->forceFill(['last_seen_at' => now()])->save();
         log_activity('login', 'User logged into admin dashboard.', $user);
 
-        $redirect = $request->input('redirect');
-        if ($redirect && (str_starts_with($redirect, url('/')) || str_starts_with($redirect, '/'))) {
+        if ($redirect) {
             return redirect($redirect);
         }
         return redirect($user->isAdmin() ? '/dashboard' : '/');
+    }
+
+    public function showTwoFactor(Request $request)
+    {
+        if (auth()->check()) return redirect('/');
+        if (empty($request->session()->get('login.2fa.user_id'))) return redirect('/login');
+        return view('auth.two-factor');
+    }
+
+    public function verifyTwoFactor(Request $request)
+    {
+        if (auth()->check()) return redirect('/');
+        $pending = $request->session()->get('login.2fa');
+        if (empty($pending['user_id'])) return redirect('/login');
+
+        $data = $request->validate(['code' => ['required', 'digits:6']]);
+        $user = User::find($pending['user_id']);
+        $secret = $user?->two_factor_secret['secret'] ?? null;
+        if (!$user || !$secret || !Totp::verify($secret, $data['code'])) {
+            return back()->withErrors(['code' => 'Invalid verification code.']);
+        }
+
+        $request->session()->forget('login.2fa');
+        Auth::login($user, (bool) ($pending['remember'] ?? false));
+        $request->session()->regenerate();
+        $user->forceFill(['last_seen_at' => now()])->save();
+        log_activity('login', 'User logged in with two-factor authentication.', $user);
+
+        $redirect = $pending['redirect'] ?? null;
+        if (is_string($redirect) && $this->isSafeRedirect($redirect)) {
+            return redirect($redirect);
+        }
+        return redirect($user->isAdmin() ? '/dashboard' : '/');
+    }
+
+    private function safeRedirect(Request $request): ?string
+    {
+        $redirect = $request->input('redirect');
+        if (!is_string($redirect) || !$this->isSafeRedirect($redirect)) return null;
+        return $redirect;
+    }
+
+    private function isSafeRedirect(string $redirect): bool
+    {
+        if ($redirect === '' || !str_starts_with($redirect, '/')) return false;
+        if (str_starts_with($redirect, '//') || str_contains($redirect, '\\')) return false;
+        return !preg_match('/[\x00-\x1F\x7F]/', $redirect);
     }
 
     public function showRegister()
@@ -58,7 +118,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'password' => ['required', 'confirmed', 'min:6'],
+            'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
         $prefix = setting('username_prefix', 'Drama');
@@ -138,7 +198,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'code' => ['required', 'string'],
-            'password' => ['required', 'confirmed', 'min:6'],
+            'password' => ['required', 'confirmed', 'min:8'],
         ]);
         $row = DB::table('password_reset_tokens')->where('email', $data['email'])->first();
         if (!$row || !Hash::check($data['code'], $row->token)) {

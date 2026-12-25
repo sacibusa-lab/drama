@@ -1,0 +1,13 @@
+# Episode videos are only served through the signed /video-stream endpoint.
+# Direct requests to /storage/media/**.mp4 (and other audio/video formats) are denied.
+<IfModule mod_authz_core.c>
+    <FilesMatch "\.(mp4|m4v|mov|mkv|webm|avi|flv|wmv|3gp|ts|m3u8|mp3|m4a|aac|ogg)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "\.(mp4|m4v|mov|mkv|webm|avi|flv|wmv|3gp|ts|m3u8|mp3|m4a|aac|ogg)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>

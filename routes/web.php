@@ -28,13 +28,15 @@ Route::post('/push/unsubscribe', [WebPushController::class, 'unsubscribe'])->mid
 // Auth stays reachable while maintenance mode is on, otherwise nobody could sign in to switch it off.
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
+    Route::get('/login/2fa', [AuthController::class, 'showTwoFactor'])->name('login.2fa');
+    Route::post('/login/2fa', [AuthController::class, 'verifyTwoFactor'])->middleware('throttle:two-factor')->name('login.2fa.verify');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.post');
     Route::get('/forgot-password', [AuthController::class, 'showForgot'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendReset'])->name('password.email');
+    Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middleware('throttle:password-reset')->name('password.email');
     Route::get('/reset-password', [AuthController::class, 'showReset'])->name('password.reset');
-    Route::post('/reset-password', [AuthController::class, 'reset'])->name('password.update');
+    Route::post('/reset-password', [AuthController::class, 'reset'])->middleware('throttle:password-reset')->name('password.update');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 

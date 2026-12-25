@@ -48,7 +48,7 @@
     $psMismatch = (array) ($psCurrency['mismatches'] ?? []);
     $deepLinkScheme = trim((string) ($gwCfg['deep_link']['deep_link_scheme'] ?? '')) ?: 'dramereel';
     $storeWebhookToken = trim((string) setting('store_webhook_token', ''));
-    $googlePlayNotifyUrl = url('/api/webhooks/store/google-play') . ($storeWebhookToken !== '' ? '?token=••••••••' : '');
+    $googlePlayNotifyUrl = url('/api/webhooks/store/google-play') . ($storeWebhookToken !== '' ? '?token=' . $storeWebhookToken : '');
     $gpServiceAccount = trim((string) ($gwFlat['google_play_service_account_json_base64'] ?? ''));
     $gpServiceEmail = '';
     if ($gpServiceAccount !== '') {
@@ -989,6 +989,9 @@
                         <div class="md:col-span-2">
                             <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Refund notifications URL (Real-time developer notifications)</label>
                             <input type="text" readonly onclick="this.select()" value="{{ $googlePlayNotifyUrl }}" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700/70 rounded-xl text-xs text-slate-900 dark:text-zinc-100 font-mono">
+                            @if($storeWebhookToken === '')
+                                <div class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">No webhook token yet — saving the Google Play panel generates one. Requests without the token are rejected.</div>
+                            @endif
                             <div class="mt-1 text-[11px] text-slate-500 dark:text-zinc-500">Optional but recommended: when a Google Play purchase is refunded or charged back, the coins are taken back and the VIP plan is removed automatically. Google Cloud &rarr; Pub/Sub: create a topic and a <b>Push</b> subscription to this URL; give <span class="font-mono">{{ $gpServiceEmailLabel }}</span> the Pub/Sub Publisher role on the topic; Play Console &rarr; Monetization setup &rarr; Real-time developer notifications: enter the topic and tick <b>voided purchases</b>. Keep this URL secret.</div>
                         </div>
                         

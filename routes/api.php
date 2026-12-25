@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 | AdMob's SSV callback is the only route without the app key.
 */
 
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('/ads/admob/ssv', [AdController::class, 'ssv']);
     Route::post('/ads/admob/ssv', [AdController::class, 'ssv']);
 
@@ -48,13 +48,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/payments/providers', [WalletController::class, 'providers']);
 
         // Auth (public)
-        Route::post('/auth/login', [AuthController::class, 'login']);
-        Route::post('/auth/register', [AuthController::class, 'register']);
-        Route::post('/auth/google', [AuthController::class, 'google']);
-        Route::post('/auth/phone', [AuthController::class, 'phone']);
-        Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
-        Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
-        Route::post('/auth/2fa/verify', [AuthController::class, 'twoFactorVerify']);
+        Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-auth');
+        Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:api-auth');
+        Route::post('/auth/google', [AuthController::class, 'google'])->middleware('throttle:api-auth');
+        Route::post('/auth/phone', [AuthController::class, 'phone'])->middleware('throttle:api-auth');
+        Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:api-auth');
+        Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:api-auth');
+        Route::post('/auth/2fa/verify', [AuthController::class, 'twoFactorVerify'])->middleware('throttle:api-auth');
 
         // Authenticated
         Route::middleware('auth:sanctum')->group(function () {

@@ -56,7 +56,7 @@ class EpisodeController extends ApiController
             return $this->fail('Daily ad limit reached.', 422);
         }
 
-        if (setting_bool('ad_ssv_required', false) && ! $this->verifiedAdTicket($request, $episode)) {
+        if (setting_bool('ad_ssv_required', true) && ! $this->verifiedAdTicket($request, $episode)) {
             return $this->fail('Ad reward not verified.', 422);
         }
 

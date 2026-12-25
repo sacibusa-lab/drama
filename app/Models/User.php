@@ -41,7 +41,11 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return in_array($this->role, ['super_admin', 'admin', 'moderator', 'editor', 'support'], true);
+        if (in_array($this->role, ['super_admin', 'admin', 'moderator', 'editor', 'support'], true)) {
+            return true;
+        }
+
+        return $this->role_id > 0 && $this->roleModel() !== null;
     }
 
     public function isSuperAdmin(): bool
@@ -59,13 +63,24 @@ class User extends Authenticatable
         return $this->vip_expires_at && $this->vip_expires_at->isFuture();
     }
 
+    /** Default grants for the built-in roles when no custom Role record is assigned. */
+    public const LEGACY_ROLE_PERMISSIONS = [
+        'admin' => ['*'],
+        'moderator' => ['view_users', 'manage_series', 'manage_episodes', 'view_support_tickets', 'reply_support_tickets', 'view_logs'],
+        'editor' => ['manage_series', 'manage_episodes', 'manage_media', 'manage_categories'],
+        'support' => ['view_users', 'view_support_tickets', 'reply_support_tickets'],
+    ];
+
     public function permissions(): array
     {
-        if ($this->role === 'super_admin' && !$this->roleModel()) {
+        if (in_array($this->role, ['super_admin', 'admin'], true)) {
             return ['*'];
         }
         $role = $this->roleModel();
-        return $role?->permissions ?? [];
+        if ($role) {
+            return $role->permissions ?? [];
+        }
+        return self::LEGACY_ROLE_PERMISSIONS[$this->role] ?? [];
     }
 
     public function hasPermission(string $permission): bool

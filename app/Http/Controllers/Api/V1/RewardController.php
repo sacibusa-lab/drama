@@ -207,7 +207,7 @@ class RewardController extends ApiController
         return $this->ok([
             'ticket' => $ticket,
             'user_id' => (string) $user->id,
-            'required' => setting_bool('ad_ssv_required', false),
+            'required' => setting_bool('ad_ssv_required', true),
         ]);
     }
 }

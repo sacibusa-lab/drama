@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Referral;
 use App\Models\User;
+use App\Services\OpenIdTokenVerifier;
+use App\Support\Totp;
 use App\Support\AppPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,10 +108,10 @@ class AuthController extends ApiController
         ], 201);
     }
 
-    public function google(Request $request)
+    public function google(Request $request, OpenIdTokenVerifier $verifier)
     {
         $data = $request->validate(['id_token' => ['required', 'string']]);
-        $payload = $this->decodeJwt((string) $data['id_token']);
+        $payload = $verifier->google((string) $data['id_token']);
         $email = $payload['email'] ?? null;
         if (! $email) {
             return $this->fail('Invalid Google token.', 422);
@@ -126,10 +128,10 @@ class AuthController extends ApiController
         return $this->loginResponse($user, 'Logged in successfully');
     }
 
-    public function phone(Request $request)
+    public function phone(Request $request, OpenIdTokenVerifier $verifier)
     {
         $data = $request->validate(['firebase_id_token' => ['required', 'string']]);
-        $payload = $this->decodeJwt((string) $data['firebase_id_token']);
+        $payload = $verifier->firebase((string) $data['firebase_id_token']);
         $phone = $payload['phone_number'] ?? null;
         if (! $phone) {
             return $this->fail('Invalid phone token.', 422);
@@ -268,12 +270,9 @@ class AuthController extends ApiController
             $user->two_factor_confirmed_at = null;
             $user->save();
         }
-        $issuer = rawurlencode((string) setting('app_name', config('app.name')));
-        $label = rawurlencode($issuer.':'.$user->email);
-
         return $this->ok([
             'secret' => $secret,
-            'otpauth_url' => 'otpauth://totp/'.$label.'?secret='.$secret.'&issuer='.$issuer.'&algorithm=SHA1&digits=6&period=30',
+            'otpauth_url' => Totp::provisioningUri((string) setting('app_name', config('app.name')), $user->email, $secret),
         ]);
     }
 
@@ -447,56 +446,13 @@ class AuthController extends ApiController
         }
     }
 
-    private function decodeJwt(string $token): array
-    {
-        $parts = explode('.', $token);
-        if (count($parts) < 2) {
-            return [];
-        }
-        $payload = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/')), true);
-
-        return is_array($payload) ? $payload : [];
-    }
-
     private function generateTotpSecret(int $length = 16): string
     {
-        $chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-        $secret = '';
-        for ($i = 0; $i < $length; $i++) {
-            $secret .= $chars[random_int(0, strlen($chars) - 1)];
-        }
-        return $secret;
+        return Totp::secret($length);
     }
 
     private function verifyTotp(string $secret, string $code): bool
     {
-        $base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-        $bits = '';
-        foreach (str_split(strtoupper($secret)) as $character) {
-            $position = strpos($base32, $character);
-            if ($position === false) {
-                continue;
-            }
-            $bits .= str_pad(decbin($position), 5, '0', STR_PAD_LEFT);
-        }
-        $key = '';
-        foreach (str_split($bits, 8) as $byte) {
-            if (strlen($byte) === 8) {
-                $key .= chr(bindec($byte));
-            }
-        }
-        $timeSlice = intdiv(time(), 30);
-        foreach ([$timeSlice - 1, $timeSlice, $timeSlice + 1] as $slice) {
-            $hash = hash_hmac('sha1', pack('N*', 0).pack('N*', $slice), $key, true);
-            $offset = ord($hash[19]) & 0x0F;
-            $value = ((ord($hash[$offset]) & 0x7F) << 24)
-                | ((ord($hash[$offset + 1]) & 0xFF) << 16)
-                | ((ord($hash[$offset + 2]) & 0xFF) << 8)
-                | (ord($hash[$offset + 3]) & 0xFF);
-            if (str_pad((string) ($value % 1000000), 6, '0', STR_PAD_LEFT) === str_pad($code, 6, '0', STR_PAD_LEFT)) {
-                return true;
-            }
-        }
-        return false;
+        return Totp::verify($secret, $code);
     }
 }
