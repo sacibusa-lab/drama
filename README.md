@@ -58,3 +58,23 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
 # drama
+
+---
+
+## ViralStories AI — web app (PWA)
+
+The Laravel site is installable as a Progressive Web App:
+
+- `GET /manifest.webmanifest` (served by `PublicController@manifest`) returns the manifest from the current
+  settings — app name, `primary_color` as `theme_color`, `#0B0B10` background, icons and shortcuts.
+- `public/sw.js` — service worker: caches build assets, icons, fonts and images; HTML navigations stay
+  network-first and fall back to `public/offline.html` when offline; API, payments, video streams and
+  admin routes are never cached.
+- `public/pwa/*` — app icons (192/512 + maskable, Apple touch icon, favicon) rendered by
+  `python3 tools/generate_pwa_icons.py`; colours live at the top of that script so they can match the
+  Brand colors setting.
+- `resources/views/layouts/public.blade.php` links the manifest, theme-color/Apple meta tags and registers
+  the service worker.
+
+Install from Chrome/Edge ("Install app" in the address bar / menu) or "Add to Home Screen" on iOS/Android.
+PWA installability requires HTTPS in production (localhost works for testing).

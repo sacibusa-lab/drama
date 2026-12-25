@@ -20,6 +20,8 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\WatchController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/manifest.webmanifest', [PublicController::class, 'manifest'])->name('pwa.manifest');
+
 Route::middleware('maintenance')->group(function () {
     Route::get('/', [PublicController::class, 'home'])->name('home');
     Route::get('/dramas', [PublicController::class, 'dramas'])->name('dramas');

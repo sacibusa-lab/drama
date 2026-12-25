@@ -7,6 +7,14 @@
     <title>@yield('title', setting('meta_title', $appName . ' - Premium Short Drama Streaming'))</title>
     <meta name="description" content="@yield('meta_description', setting('meta_description', 'Watch premium short dramas online.'))">
     <link rel="icon" type="image/svg+xml" href="{{ asset_url(setting('favicon', 'storage/settings/xGh6tHt7tDi4u4Qd54e5VVL3sSZcI2Md1uzstOeZ.svg')) }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('pwa/favicon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('pwa/apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
+    <meta name="theme-color" content="{{ setting('primary_color', '#e11d48') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="{{ setting('app_name', 'ViralStories AI') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -400,5 +408,12 @@
         };
     </script>
     @yield('scripts')
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

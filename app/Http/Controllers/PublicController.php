@@ -20,6 +20,46 @@ class PublicController extends Controller
         return auth()->check() ? auth()->user()->favorites()->pluck('series.id')->all() : [];
     }
 
+    public function manifest()
+    {
+        $name = trim((string) setting('app_name', config('app.name', 'ViralStories AI'))) ?: 'ViralStories AI';
+        $shortName = mb_strlen($name) > 12 ? trim(explode(' ', $name)[0]) : $name;
+        $themeColor = (string) setting('primary_color', '#e11d48');
+        $locale = app()->getLocale();
+
+        $manifest = [
+            'name' => $name,
+            'short_name' => $shortName,
+            'description' => (string) setting('meta_description', 'Watch premium short dramas online.'),
+            'id' => '/',
+            'start_url' => '/',
+            'scope' => '/',
+            'display' => 'standalone',
+            'display_override' => ['standalone', 'minimal-ui'],
+            'background_color' => '#0B0B10',
+            'theme_color' => $themeColor,
+            'lang' => $locale,
+            'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
+            'categories' => ['entertainment', 'video'],
+            'icons' => [
+                ['src' => asset('pwa/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => asset('pwa/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => asset('pwa/maskable-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => asset('pwa/maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+            'shortcuts' => [
+                ['name' => 'Genres', 'url' => '/genres', 'icons' => [['src' => asset('pwa/icon-192.png'), 'sizes' => '192x192']]],
+                ['name' => 'Search', 'url' => '/search', 'icons' => [['src' => asset('pwa/icon-192.png'), 'sizes' => '192x192']]],
+                ['name' => 'My List', 'url' => '/my-list', 'icons' => [['src' => asset('pwa/icon-192.png'), 'sizes' => '192x192']]],
+            ],
+        ];
+
+        return response()->json($manifest, 200, [
+            'Content-Type' => 'application/manifest+json; charset=utf-8',
+            'Cache-Control' => 'public, max-age=3600',
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
     public function home()
     {
         $all = $this->activeSeries();
