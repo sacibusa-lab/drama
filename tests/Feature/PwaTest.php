@@ -248,6 +248,51 @@ class PwaTest extends TestCase
         $this->assertStringContainsString('Web Push (installed site)', $push);
     }
 
+    public function test_web_push_degrades_gracefully_when_the_composer_library_is_missing(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->assertTrue(WebPushService::libraryInstalled());
+
+        $fake = new class extends WebPushService
+        {
+            public function hasLibrary(): bool
+            {
+                return false;
+            }
+        };
+        $this->app->instance(WebPushService::class, $fake);
+        setting_put('web_push_vapid_public', 'existing-public');
+        setting_put('web_push_vapid_private', 'existing-private');
+        WebPushSubscription::create([
+            'endpoint_hash' => WebPushSubscription::hashEndpoint('https://push.example/no-lib'),
+            'endpoint' => 'https://push.example/no-lib',
+            'p256dh' => str_repeat('B', 87),
+            'auth' => str_repeat('C', 22),
+        ]);
+
+        $this->actingAs($admin)->get('/settings?tab=pwa')->assertOk()->assertSee('Web push library missing');
+
+        $this->assertFalse($fake->ready());
+        $this->assertSame(['sent' => 0, 'removed' => 0, 'failed' => 0], $fake->sendToAll(['title' => 'Hi', 'body' => 'There']));
+        $this->assertSame(['publicKey' => 'existing-public', 'privateKey' => 'existing-private'], $fake->ensureKeys());
+        $this->assertSame(['publicKey' => 'existing-public', 'privateKey' => 'existing-private'], $fake->regenerateKeys());
+
+        $this->actingAs($admin)->put('/settings/pwa', [
+            'pwa_install_prompt_enabled' => '1',
+            'web_push_enabled' => '1',
+            'web_push_prompt_enabled' => '1',
+        ])->assertRedirect()->assertSessionHas('success')->assertSessionHas('error');
+
+        $this->actingAs($admin)->post('/settings/pwa/regenerate-vapid')->assertRedirect()->assertSessionHas('error');
+        $this->assertSame('existing-public', setting('web_push_vapid_public'));
+
+        $this->actingAs($admin)
+            ->post('/settings/push-notifications/web', ['title' => 'Episode 2', 'message' => 'Out now'])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame(0, PushNotification::count());
+    }
+
     public function test_web_app_tab_panel_sits_inside_the_settings_alpine_scope(): void
     {
         $html = $this->actingAs($this->makeAdmin())->get('/settings?tab=pwa')->assertOk()->getContent();

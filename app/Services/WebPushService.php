@@ -13,6 +13,20 @@ use Minishlink\WebPush\WebPush;
  */
 class WebPushService
 {
+    /**
+     * The minishlink/web-push package is a Composer dependency; without it VAPID keys cannot be
+     * generated and nothing can be sent.
+     */
+    public static function libraryInstalled(): bool
+    {
+        return class_exists(VAPID::class) && class_exists(WebPush::class) && class_exists(Subscription::class);
+    }
+
+    public function hasLibrary(): bool
+    {
+        return self::libraryInstalled();
+    }
+
     public function enabled(): bool
     {
         return setting_bool('web_push_enabled', false);
@@ -35,7 +49,7 @@ class WebPushService
 
     public function ready(): bool
     {
-        return $this->enabled() && $this->hasKeys();
+        return $this->enabled() && $this->hasKeys() && $this->hasLibrary();
     }
 
     public function subject(): string
@@ -56,6 +70,9 @@ class WebPushService
      */
     public function ensureKeys(): array
     {
+        if (! $this->hasLibrary()) {
+            return ['publicKey' => $this->publicKey(), 'privateKey' => $this->privateKey()];
+        }
         if (! $this->hasKeys()) {
             $keys = VAPID::createVapidKeys();
             setting_put('web_push_vapid_public', $keys['publicKey'], 'pwa');
@@ -70,6 +87,9 @@ class WebPushService
      */
     public function regenerateKeys(): array
     {
+        if (! $this->hasLibrary()) {
+            return $this->ensureKeys();
+        }
         setting_put('web_push_vapid_public', '', 'pwa');
         setting_put('web_push_vapid_private', '', 'pwa');
 
@@ -83,6 +103,11 @@ class WebPushService
     public function sendToAll(array $payload): array
     {
         $result = ['sent' => 0, 'removed' => 0, 'failed' => 0];
+        if (! $this->hasLibrary()) {
+            log_activity('webhook', 'Web push skipped: minishlink/web-push is not installed (run composer install).');
+
+            return $result;
+        }
         $keys = $this->ensureKeys();
 
         $subscriptions = WebPushSubscription::query()->get();

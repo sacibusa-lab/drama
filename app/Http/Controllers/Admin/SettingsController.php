@@ -107,15 +107,23 @@ class SettingsController extends Controller
         foreach (['pwa_install_prompt_enabled', 'web_push_enabled', 'web_push_prompt_enabled'] as $field) {
             setting_put($field, $request->boolean($field) ? '1' : '0', 'pwa');
         }
-        app(\App\Services\WebPushService::class)->ensureKeys();
+        $webPush = app(\App\Services\WebPushService::class);
+        $webPush->ensureKeys();
         log_activity('update', 'Updated web app (PWA) settings.', $request->user());
+        if (! $webPush->hasLibrary()) {
+            return back()->with('success', 'Web app settings saved.')->with('error', 'Web push is not active: the minishlink/web-push package is missing on this server. Run "composer install --no-dev" to install it.');
+        }
 
         return back()->with('success', 'Web app settings saved.');
     }
 
     public function regenerateVapid(Request $request)
     {
-        app(\App\Services\WebPushService::class)->regenerateKeys();
+        $webPush = app(\App\Services\WebPushService::class);
+        if (! $webPush->hasLibrary()) {
+            return back()->with('error', 'Cannot generate VAPID keys: the minishlink/web-push package is missing on this server. Run "composer install --no-dev" to install it.');
+        }
+        $webPush->regenerateKeys();
         log_activity('update', 'Regenerated web push VAPID keys.', $request->user());
 
         return back()->with('success', 'VAPID keys regenerated. Existing subscribers must enable notifications again.');

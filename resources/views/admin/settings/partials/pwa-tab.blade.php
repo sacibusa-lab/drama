@@ -8,6 +8,11 @@
     $pwaToggle = 'md:col-span-2 flex items-center justify-between p-4 bg-slate-50 dark:bg-zinc-950 rounded-xl border border-slate-100 dark:border-zinc-800/80';
 @endphp
 <div x-show="activeTab === 'pwa'" x-cloak class="space-y-6">
+    @unless($webPushService->hasLibrary())
+        <div class="rounded-xl border border-amber-400/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+            <b class="font-semibold">Web push library missing.</b> Run <code class="font-mono">composer install --no-dev</code> on the server to install <code class="font-mono">minishlink/web-push</code>. The install prompt keeps working; VAPID keys and sending stay disabled until the package is installed.
+        </div>
+    @endunless
     <div class="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden text-zinc-950 dark:text-zinc-50">
         <div class="px-6 pt-6">
             <div class="space-y-1.5">

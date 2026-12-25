@@ -73,6 +73,9 @@ class PushNotificationController extends Controller
             'message' => ['required', 'string', 'max:500'],
             'url' => ['nullable', 'string', 'max:500'],
         ]);
+        if (! $webPush->hasLibrary()) {
+            return back()->with('error', 'Web push is unavailable: the minishlink/web-push package is missing on this server. Run "composer install --no-dev" to install it.');
+        }
         if (! $webPush->ready()) {
             return back()->with('error', 'Enable web push notifications and save the VAPID keys first (Settings -> Web App).');
         }
