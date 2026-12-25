@@ -106,6 +106,39 @@
                 <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden text-zinc-950 dark:text-zinc-50">
                     <div class="px-6 pt-6 flex items-start justify-between gap-4">
                         <div class="space-y-1.5">
+                            <h3 class="text-base font-semibold leading-none tracking-tight text-zinc-950 dark:text-zinc-50">Web Push (installed site)</h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400">{{ $webSubscribers }} browser subscriber(s) · {{ $webPushReady ? 'Ready' : 'Not configured' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-6 space-y-4">
+                        @if(! $webPushReady)
+                            <p class="text-xs text-amber-600 dark:text-amber-400">Enable web push and save the keys in <a href="{{ url('/settings?tab=pwa') }}" class="underline font-medium">Settings &rarr; Web App (PWA)</a> first.</p>
+                        @endif
+                        <form method="POST" action="{{ url('/settings/push-notifications/web') }}" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Title</label>
+                                <input type="text" name="title" required maxlength="120" placeholder="New episode is live" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Message</label>
+                                <textarea name="message" required maxlength="500" rows="3" placeholder="Episode 3 of Shadow Reborn is out — watch it now." class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase text-slate-700 dark:text-zinc-300 mb-1.5">Link</label>
+                                <input type="text" name="url" maxlength="500" placeholder="/watch/your-slug or leave empty for home" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold bg-zinc-900 hover:bg-zinc-900/90 text-zinc-50 dark:bg-zinc-50 dark:hover:bg-zinc-50/90 dark:text-zinc-900">
+                                <i data-lucide="send" class="w-4 h-4"></i><span>Send to {{ $webSubscribers }} subscriber(s)</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xs overflow-hidden text-zinc-950 dark:text-zinc-50">
+                    <div class="px-6 pt-6 flex items-start justify-between gap-4">
+                        <div class="space-y-1.5">
                             <h3 class="text-base font-semibold leading-none tracking-tight text-zinc-950 dark:text-zinc-50">Smart Notifications</h3>
                         </div>
                     </div>

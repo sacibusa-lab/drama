@@ -89,6 +89,38 @@ class SettingsController extends Controller
         return back()->with('success', 'General settings saved.');
     }
 
+    public function updatePwa(Request $request)
+    {
+        $data = $request->validate([
+            'pwa_install_title' => ['nullable', 'string', 'max:80'],
+            'pwa_install_text' => ['nullable', 'string', 'max:240'],
+            'pwa_install_button' => ['nullable', 'string', 'max:40'],
+            'pwa_install_ios_hint' => ['nullable', 'string', 'max:160'],
+            'web_push_prompt_title' => ['nullable', 'string', 'max:80'],
+            'web_push_prompt_text' => ['nullable', 'string', 'max:240'],
+            'web_push_prompt_button' => ['nullable', 'string', 'max:40'],
+            'web_push_subject' => ['nullable', 'string', 'max:190'],
+        ]);
+        foreach (array_keys($data) as $field) {
+            setting_put($field, (string) $request->input($field, ''), 'pwa');
+        }
+        foreach (['pwa_install_prompt_enabled', 'web_push_enabled', 'web_push_prompt_enabled'] as $field) {
+            setting_put($field, $request->boolean($field) ? '1' : '0', 'pwa');
+        }
+        app(\App\Services\WebPushService::class)->ensureKeys();
+        log_activity('update', 'Updated web app (PWA) settings.', $request->user());
+
+        return back()->with('success', 'Web app settings saved.');
+    }
+
+    public function regenerateVapid(Request $request)
+    {
+        app(\App\Services\WebPushService::class)->regenerateKeys();
+        log_activity('update', 'Regenerated web push VAPID keys.', $request->user());
+
+        return back()->with('success', 'VAPID keys regenerated. Existing subscribers must enable notifications again.');
+    }
+
     public function updateSeo(Request $request)
     {
         $request->validate(['meta_title' => ['nullable', 'string', 'max:255'], 'meta_description' => ['nullable', 'string', 'max:1000'], 'ga_measurement_id' => ['nullable', 'string', 'max:60']]);

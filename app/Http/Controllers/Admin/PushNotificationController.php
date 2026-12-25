@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PushNotification;
 use App\Models\User;
+use App\Models\WebPushSubscription;
+use App\Services\WebPushService;
 use Illuminate\Http\Request;
 
 class PushNotificationController extends Controller
@@ -24,7 +26,10 @@ class PushNotificationController extends Controller
             'continue_watching' => (bool) setting('smart_notif_continue_watching', '1'),
             'vip_expiry' => (bool) setting('smart_notif_vip_expiring', '1'),
         ];
-        return view('admin.settings.push-notifications', compact('notifications', 'users', 'smart'));
+        $webPush = app(WebPushService::class);
+        $webSubscribers = WebPushSubscription::count();
+        $webPushReady = $webPush->ready();
+        return view('admin.settings.push-notifications', compact('notifications', 'users', 'smart', 'webSubscribers', 'webPushReady'));
     }
 
     public function store(Request $request)
@@ -59,6 +64,53 @@ class PushNotificationController extends Controller
         ]);
         log_activity('create', 'Sent push notification: ' . $notification->title, $request->user());
         return back()->with('success', 'Push notification dispatched.');
+    }
+
+    public function sendWeb(Request $request, WebPushService $webPush)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'message' => ['required', 'string', 'max:500'],
+            'url' => ['nullable', 'string', 'max:500'],
+        ]);
+        if (! $webPush->ready()) {
+            return back()->with('error', 'Enable web push notifications and save the VAPID keys first (Settings -> Web App).');
+        }
+        if (WebPushSubscription::count() === 0) {
+            return back()->with('error', 'No web push subscribers yet. Visitors must enable notifications on the site first.');
+        }
+
+        $url = trim((string) ($data['url'] ?? '')) ?: '/';
+        if (! str_starts_with($url, 'http://') && ! str_starts_with($url, 'https://')) {
+            $url = '/'.ltrim($url, '/');
+        }
+
+        $result = $webPush->sendToAll([
+            'title' => $data['title'],
+            'body' => $data['message'],
+            'url' => $url,
+            'icon' => asset('pwa/icon-192.png'),
+        ]);
+
+        PushNotification::create([
+            'title' => $data['title'],
+            'body' => $data['message'],
+            'action_url' => $url,
+            'audience' => 'Web Push',
+            'status' => 'Dispatched',
+            'sent_at' => now(),
+        ]);
+        log_activity('create', 'Sent web push notification: '.$data['title'], $request->user());
+
+        $summary = "Web push sent to {$result['sent']} subscriber(s)";
+        if ($result['removed'] > 0) {
+            $summary .= ", {$result['removed']} expired subscription(s) removed";
+        }
+        if ($result['failed'] > 0) {
+            $summary .= ", {$result['failed']} failed";
+        }
+
+        return back()->with($result['sent'] > 0 ? 'success' : 'error', $summary.'.');
     }
 
     public function updateSmart(Request $request)

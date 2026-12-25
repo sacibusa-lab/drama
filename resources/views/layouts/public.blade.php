@@ -370,6 +370,45 @@
         </div>
     </div>
 
+    @php
+        $pwaInstallEnabled = setting_bool('pwa_install_prompt_enabled', true);
+        $pwaPushReady = setting_bool('web_push_enabled', false) && trim((string) setting('web_push_vapid_public', '')) !== '';
+        $pwaPushPromptEnabled = $pwaPushReady && setting_bool('web_push_prompt_enabled', true);
+    @endphp
+    @if($pwaInstallEnabled)
+    <div class="pwa-banner" id="pwa-install-banner" hidden role="dialog" aria-live="polite">
+        <img src="{{ asset('pwa/icon-192.png') }}" alt="" class="pwa-banner-icon" width="44" height="44">
+        <div class="pwa-banner-copy">
+            <strong class="pwa-banner-title">{{ setting('pwa_install_title', 'Install ' . $appName) }}</strong>
+            <span class="pwa-banner-text">{{ setting('pwa_install_text', 'Add ' . $appName . ' to your home screen — watch new episodes faster, even on the go.') }}</span>
+            <span class="pwa-banner-hint" id="pwa-install-hint" hidden>{{ setting('pwa_install_ios_hint', 'Tap Share then “Add to Home Screen”.') }}</span>
+        </div>
+        <button type="button" class="pwa-banner-action" id="pwa-install-action">{{ setting('pwa_install_button', 'Install app') }}</button>
+        <button type="button" class="pwa-banner-close" id="pwa-install-close" aria-label="Dismiss">&times;</button>
+    </div>
+    @endif
+    @if($pwaPushPromptEnabled)
+    <div class="pwa-banner" id="pwa-notify-banner" hidden role="dialog" aria-live="polite">
+        <span class="pwa-banner-icon pwa-banner-icon--bell" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/></svg>
+        </span>
+        <div class="pwa-banner-copy">
+            <strong class="pwa-banner-title">{{ setting('web_push_prompt_title', 'Never miss a new episode') }}</strong>
+            <span class="pwa-banner-text">{{ setting('web_push_prompt_text', "Turn on notifications and we'll let you know when new dramas drop.") }}</span>
+        </div>
+        <button type="button" class="pwa-banner-action" id="pwa-notify-action">{{ setting('web_push_prompt_button', 'Enable notifications') }}</button>
+        <button type="button" class="pwa-banner-close" id="pwa-notify-close" aria-label="Dismiss">&times;</button>
+    </div>
+    @endif
+    <script>
+        window.__pwa = {
+            installEnabled: @json($pwaInstallEnabled),
+            pushPromptEnabled: @json($pwaPushPromptEnabled),
+            vapidPublicKey: @json($pwaPushReady ? (string) setting('web_push_vapid_public', '') : ''),
+            subscribeUrl: @json(url('/push/subscribe')),
+            unsubscribeUrl: @json(url('/push/unsubscribe')),
+        };
+    </script>
     <script src="{{ asset('js/lucide.min.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => { if (window.lucide) window.lucide.createIcons(); });
@@ -406,6 +445,127 @@
                 } else { showAlert(data.message || 'Unable to update watchlist.'); }
             }).catch(() => showAlert('Unable to update watchlist.'));
         };
+    </script>
+    <script>
+        (function () {
+            var cfg = window.__pwa || {};
+            var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+            var hasStorage = true;
+            try { localStorage.getItem('cookie_consent'); } catch (e) { hasStorage = false; }
+            function dismissed(key) { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } }
+            function dismiss(key) { try { localStorage.setItem(key, '1'); } catch (e) {} }
+            function whenConsentResolved(callback) {
+                if (!hasStorage) { callback(); return; }
+                var read = function () { try { return localStorage.getItem('cookie_consent'); } catch (e) { return '1'; } };
+                if (read()) { callback(); return; }
+                var tries = 0;
+                var timer = setInterval(function () {
+                    if (read() || ++tries > 90) { clearInterval(timer); callback(); }
+                }, 1000);
+            }
+
+            // ---- Install prompt ----
+            var installBanner = document.getElementById('pwa-install-banner');
+            var installHint = document.getElementById('pwa-install-hint');
+            var installAction = document.getElementById('pwa-install-action');
+            var installClose = document.getElementById('pwa-install-close');
+            var deferredPrompt = null;
+            var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+            function showInstall() { if (installBanner) installBanner.hidden = false; }
+            function hideInstall() { if (installBanner) installBanner.hidden = true; }
+            if (installBanner && cfg.installEnabled && !standalone && !dismissed('pwa_install_dismissed')) {
+                var revealInstall = function () {
+                    if (isIos) {
+                        if (installHint) installHint.hidden = false;
+                        if (installAction) installAction.style.display = 'none';
+                        showInstall();
+                    } else {
+                        showInstall();
+                    }
+                };
+                whenConsentResolved(function () {
+                    if (isIos) { revealInstall(); }
+                    window.addEventListener('beforeinstallprompt', function (event) {
+                        event.preventDefault();
+                        deferredPrompt = event;
+                        revealInstall();
+                    });
+                });
+                window.addEventListener('appinstalled', function () { dismiss('pwa_install_dismissed'); hideInstall(); });
+                if (installAction) {
+                    installAction.addEventListener('click', function () {
+                        if (!deferredPrompt) { return; }
+                        deferredPrompt.prompt();
+                        deferredPrompt.userChoice.then(function (choice) {
+                            if (choice && choice.outcome === 'accepted') { dismiss('pwa_install_dismissed'); }
+                            deferredPrompt = null;
+                            hideInstall();
+                        }).catch(function () { hideInstall(); });
+                    });
+                }
+                if (installClose) {
+                    installClose.addEventListener('click', function () { dismiss('pwa_install_dismissed'); hideInstall(); });
+                }
+            }
+
+            // ---- Web push notification prompt ----
+            var notifyBanner = document.getElementById('pwa-notify-banner');
+            if (!notifyBanner || !cfg.pushPromptEnabled || !('Notification' in window) || !('serviceWorker' in navigator) || !cfg.vapidPublicKey) { return; }
+            var notifyAction = document.getElementById('pwa-notify-action');
+            var notifyClose = document.getElementById('pwa-notify-close');
+            function csrfToken() { var meta = document.querySelector('meta[name=csrf-token]'); return meta ? meta.content : ''; }
+            function base64ToBytes(value) {
+                var padding = '='.repeat((4 - (value.length % 4)) % 4);
+                var base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+                var raw = window.atob(base64);
+                var bytes = new Uint8Array(raw.length);
+                for (var i = 0; i < raw.length; i++) { bytes[i] = raw.charCodeAt(i); }
+                return bytes;
+            }
+            function sendSubscription(subscription) {
+                return fetch(cfg.subscribeUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                    body: JSON.stringify(subscription.toJSON())
+                });
+            }
+            function subscribe() {
+                return navigator.serviceWorker.ready.then(function (registration) {
+                    return registration.pushManager.getSubscription().then(function (existing) {
+                        if (existing) { return existing; }
+                        return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(cfg.vapidPublicKey) });
+                    });
+                }).then(function (subscription) {
+                    return sendSubscription(subscription).then(function () { return subscription; });
+                });
+            }
+            function hideNotify() { notifyBanner.hidden = true; }
+            if (Notification.permission === 'granted') {
+                subscribe().catch(function () {});
+                return;
+            }
+            if (Notification.permission !== 'default' || dismissed('pwa_notify_dismissed')) { return; }
+            whenConsentResolved(function () { notifyBanner.hidden = false; });
+            if (notifyAction) {
+                notifyAction.addEventListener('click', function () {
+                    var done = function (permission) {
+                        if (permission !== 'granted') { dismiss('pwa_notify_dismissed'); hideNotify(); return; }
+                        subscribe().then(function () {
+                            hideNotify();
+                            if (window.showToast) { window.showToast('Notifications enabled'); }
+                        }).catch(function () { hideNotify(); });
+                    };
+                    try {
+                        var result = Notification.requestPermission(done);
+                        if (result && typeof result.then === 'function') { result.then(done).catch(function () { hideNotify(); }); }
+                    } catch (e) { hideNotify(); }
+                });
+            }
+            if (notifyClose) {
+                notifyClose.addEventListener('click', function () { dismiss('pwa_notify_dismissed'); hideNotify(); });
+            }
+        })();
     </script>
     @yield('scripts')
     <script>

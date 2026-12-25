@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\WebPushSubscription;
+use Minishlink\WebPush\Subscription;
+use Minishlink\WebPush\VAPID;
+use Minishlink\WebPush\WebPush;
+
+/**
+ * Sends Web Push notifications to the installable web app using VAPID
+ * (RFC 8292) + aes128gcm payload encryption via minishlink/web-push.
+ */
+class WebPushService
+{
+    public function enabled(): bool
+    {
+        return setting_bool('web_push_enabled', false);
+    }
+
+    public function publicKey(): string
+    {
+        return trim((string) setting('web_push_vapid_public', ''));
+    }
+
+    public function privateKey(): string
+    {
+        return trim((string) setting('web_push_vapid_private', ''));
+    }
+
+    public function hasKeys(): bool
+    {
+        return $this->publicKey() !== '' && $this->privateKey() !== '';
+    }
+
+    public function ready(): bool
+    {
+        return $this->enabled() && $this->hasKeys();
+    }
+
+    public function subject(): string
+    {
+        $value = trim((string) setting('web_push_subject', '')) ?: trim((string) setting('support_email', ''));
+        if ($value === '') {
+            $host = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'localhost';
+            $value = 'support@'.$host;
+        }
+        if (str_starts_with($value, 'mailto:') || str_starts_with($value, 'https://')) {
+            return $value;
+        }
+        return 'mailto:'.$value;
+    }
+
+    /**
+     * Generate and store a VAPID key pair when none exists yet.
+     */
+    public function ensureKeys(): array
+    {
+        if (! $this->hasKeys()) {
+            $keys = VAPID::createVapidKeys();
+            setting_put('web_push_vapid_public', $keys['publicKey'], 'pwa');
+            setting_put('web_push_vapid_private', $keys['privateKey'], 'pwa');
+        }
+
+        return ['publicKey' => $this->publicKey(), 'privateKey' => $this->privateKey()];
+    }
+
+    /**
+     * Replace the VAPID key pair (existing browser subscriptions stop working).
+     */
+    public function regenerateKeys(): array
+    {
+        setting_put('web_push_vapid_public', '', 'pwa');
+        setting_put('web_push_vapid_private', '', 'pwa');
+
+        return $this->ensureKeys();
+    }
+
+    /**
+     * @param  array{title: string, body: string, url?: string, icon?: string}  $payload
+     * @return array{sent: int, removed: int, failed: int}
+     */
+    public function sendToAll(array $payload): array
+    {
+        $result = ['sent' => 0, 'removed' => 0, 'failed' => 0];
+        $keys = $this->ensureKeys();
+
+        $subscriptions = WebPushSubscription::query()->get();
+        if ($subscriptions->isEmpty()) {
+            return $result;
+        }
+
+        $webPush = new WebPush(
+            ['VAPID' => [
+                'subject' => $this->subject(),
+                'publicKey' => $keys['publicKey'],
+                'privateKey' => $keys['privateKey'],
+            ]],
+            ['TTL' => 86400, 'urgency' => 'normal']
+        );
+
+        $body = json_encode([
+            'title' => (string) ($payload['title'] ?? ''),
+            'body' => (string) ($payload['body'] ?? ''),
+            'url' => (string) ($payload['url'] ?? '/'),
+            'icon' => (string) ($payload['icon'] ?? ''),
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        foreach ($subscriptions as $subscription) {
+            $webPush->queueNotification(
+                new Subscription(
+                    $subscription->endpoint,
+                    $subscription->p256dh,
+                    $subscription->auth,
+                    $subscription->content_encoding ?: 'aes128gcm'
+                ),
+                $body
+            );
+        }
+
+        try {
+            foreach ($webPush->flush() as $report) {
+                if ($report->isSuccess()) {
+                    $result['sent']++;
+                    continue;
+                }
+                if ($report->isSubscriptionExpired()) {
+                    WebPushSubscription::where('endpoint_hash', WebPushSubscription::hashEndpoint($report->getEndpoint()))->delete();
+                    $result['removed']++;
+                    continue;
+                }
+                $result['failed']++;
+            }
+        } catch (\Throwable $exception) {
+            log_activity('webhook', 'Web push dispatch failed: '.$exception->getMessage());
+            $result['failed'] = max(1, $result['failed']);
+        }
+
+        return $result;
+    }
+}

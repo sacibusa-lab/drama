@@ -5,7 +5,7 @@
  *   /offline.html instead.
  * - Dynamic endpoints (API, payments, video streams, admin) are never cached.
  */
-const CACHE = 'viralstories-v1';
+const CACHE = 'viralstories-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [
   OFFLINE_URL,
@@ -120,4 +120,40 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') self.skipWaiting();
+});
+
+// Web push: the server sends { title, body, url, icon }.
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {
+    payload = { body: event.data ? event.data.text() : '' };
+  }
+  const title = payload.title || 'ViralStories';
+  const options = {
+    body: payload.body || '',
+    icon: payload.icon || '/pwa/icon-192.png',
+    badge: '/pwa/favicon-32.png',
+    data: { url: payload.url || '/' },
+    tag: payload.tag || undefined,
+    renotify: Boolean(payload.tag),
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
 });

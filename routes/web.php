@@ -18,9 +18,12 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\WatchController;
+use App\Http\Controllers\WebPushController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/manifest.webmanifest', [PublicController::class, 'manifest'])->name('pwa.manifest');
+Route::post('/push/subscribe', [WebPushController::class, 'subscribe'])->middleware('throttle:30,1')->name('webpush.subscribe');
+Route::post('/push/unsubscribe', [WebPushController::class, 'unsubscribe'])->middleware('throttle:60,1')->name('webpush.unsubscribe');
 
 Route::middleware('maintenance')->group(function () {
     Route::get('/', [PublicController::class, 'home'])->name('home');
@@ -163,6 +166,7 @@ Route::middleware('maintenance')->group(function () {
         Route::get('/settings/push-notifications', [PushNotificationController::class, 'index'])->name('admin.push.index');
         Route::post('/settings/push-notifications', [PushNotificationController::class, 'store'])->name('admin.push.store');
         Route::post('/settings/push-notifications/smart', [PushNotificationController::class, 'updateSmart'])->name('admin.push.smart');
+        Route::post('/settings/push-notifications/web', [PushNotificationController::class, 'sendWeb'])->name('admin.push.web');
         Route::delete('/settings/push-notifications/{notification}', [PushNotificationController::class, 'destroy'])->name('admin.push.destroy');
 
 
@@ -216,6 +220,8 @@ Route::middleware('maintenance')->group(function () {
         Route::put('/settings/firebase', [SettingsController::class, 'updateFirebase'])->name('admin.settings.firebase');
         Route::put('/settings/ads', [SettingsController::class, 'updateAds'])->name('admin.settings.ads');
         Route::put('/settings/ai', [SettingsController::class, 'updateAi'])->name('admin.settings.ai');
+        Route::put('/settings/pwa', [SettingsController::class, 'updatePwa'])->name('admin.settings.pwa');
+        Route::post('/settings/pwa/regenerate-vapid', [SettingsController::class, 'regenerateVapid'])->name('admin.settings.pwa.vapid');
         Route::get('/settings/mobile', [SettingsController::class, 'mobile'])->name('admin.settings.mobile');
         Route::put('/settings/mobile/{platform}', [SettingsController::class, 'updateMobile'])->name('admin.settings.mobile.update');
         Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('admin.settings.backup');

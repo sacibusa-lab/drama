@@ -78,3 +78,27 @@ The Laravel site is installable as a Progressive Web App:
 
 Install from Chrome/Edge ("Install app" in the address bar / menu) or "Add to Home Screen" on iOS/Android.
 PWA installability requires HTTPS in production (localhost works for testing).
+
+### Install prompt & web push notifications
+
+Admin → **Settings → Web App (PWA)** controls the on-site prompts and push delivery:
+
+- **Install prompt** — toggle plus custom title, button label, message and iOS "Add to Home Screen" hint.
+  Shown in a bottom banner once the browser fires `beforeinstallprompt` (iOS Safari shows the hint
+  instead, since it has no install prompt API); dismissals are remembered in `localStorage`.
+- **Web push** — toggle, prompt copy, VAPID contact (`mailto:` or `https://` subject) and the VAPID key
+  pair. Saving generates the keys on first run (`minishlink/web-push`); **Regenerate VAPID keys** rotates
+  them (existing subscribers must opt in again). The public key is exposed to the page as
+  `window.__pwa.vapidPublicKey`.
+- Visitors who grant notification permission are subscribed through
+  `POST /push/subscribe` (stored hashed in `web_push_subscriptions`, linked to the user when signed in);
+  `POST /push/unsubscribe` removes a device.
+- Admin → **Settings → Push Notifications → Web Push (installed site)** sends a title/message/URL to every
+  stored subscription and records a `PushNotification` row; expired endpoints are pruned automatically.
+  Delivery goes through the `push` handler in `public/sw.js`, and clicking a notification focuses (or
+  opens) the app at the target URL.
+- Both banners wait for the cookie-consent banner to be answered so they never overlap.
+
+
+
+

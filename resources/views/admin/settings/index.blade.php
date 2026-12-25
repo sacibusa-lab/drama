@@ -79,7 +79,7 @@
         }
     }'
     x-init='
-        const validTabs = ["general", "seo", "authentication", "social", "smtp", "firebase", "ads", "ai"];
+        const validTabs = ["general", "seo", "authentication", "social", "smtp", "firebase", "ads", "ai", "pwa"];
         if (!validTabs.includes(activeTab)) activeTab = "general";
         const url = new URL(window.location);
         if (url.searchParams.get("tab") !== activeTab) {
@@ -163,6 +163,13 @@
                 <i data-lucide="megaphone" class="w-4 h-4" :class="activeTab === 'ads' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-zinc-500'"></i> 
                 <span>Ads Management</span>
             </button>
+            <button type="button"
+                    @click="setTab('pwa')"
+                    :class="activeTab === 'pwa' ? 'text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 font-medium'"
+                    class="px-4 py-2.5 text-xs transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer">
+                <i data-lucide="smartphone" class="w-4 h-4" :class="activeTab === 'pwa' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-zinc-500'"></i>
+                <span>Web App (PWA)</span>
+            </button>
         </div>
 
         <!-- General Tab -->
@@ -187,4 +194,7 @@
 
         <!-- AI & Intelligence Tab -->
         @include('admin.settings.partials.ai-tab')
+
+        <!-- Web App (PWA) Tab -->
+        @include('admin.settings.partials.pwa-tab')
 @endsection
