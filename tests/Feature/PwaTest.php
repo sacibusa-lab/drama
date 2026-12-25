@@ -293,6 +293,30 @@ class PwaTest extends TestCase
         $this->assertSame(0, PushNotification::count());
     }
 
+    public function test_pwa_check_command_reports_the_web_push_stack(): void
+    {
+        setting_put('web_push_vapid_public', 'public-key');
+        setting_put('web_push_vapid_private', 'private-key');
+
+        $this->artisan('pwa:check')
+            ->expectsOutputToContain('minishlink/web-push package: installed')
+            ->expectsOutputToContain('VAPID keys: present')
+            ->assertExitCode(0);
+
+        $this->app->instance(WebPushService::class, new class extends WebPushService
+        {
+            public function hasLibrary(): bool
+            {
+                return false;
+            }
+        });
+
+        $this->artisan('pwa:check')
+            ->expectsOutputToContain('minishlink/web-push package: MISSING')
+            ->expectsOutputToContain('composer install --no-dev')
+            ->assertExitCode(1);
+    }
+
     public function test_web_app_tab_panel_sits_inside_the_settings_alpine_scope(): void
     {
         $html = $this->actingAs($this->makeAdmin())->get('/settings?tab=pwa')->assertOk()->getContent();

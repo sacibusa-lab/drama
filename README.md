@@ -90,7 +90,8 @@ Admin → **Settings → Web App (PWA)** controls the on-site prompts and push d
   pair. Saving generates the keys on first run (`minishlink/web-push`); **Regenerate VAPID keys** rotates
   them (existing subscribers must opt in again). The public key is exposed to the page as
   `window.__pwa.vapidPublicKey`. Web push needs `composer install --no-dev` on the server — when the
-  library is missing the site still works, the tab shows a warning and sending is refused.
+  library is missing the site still works, the tab shows a warning and sending is refused. Run
+  `php artisan pwa:check` on the server to confirm the library, VAPID keys and subscriber count.
 - Visitors who grant notification permission are subscribed through
   `POST /push/subscribe` (stored hashed in `web_push_subscriptions`, linked to the user when signed in);
   `POST /push/unsubscribe` removes a device.
