@@ -251,6 +251,12 @@
                                         <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">1 = plays on every episode, 2 = every 2 episodes, etc.</p>
                                     </div>
                                 </div>
+                                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                    <p class="text-[11px] text-slate-400 dark:text-zinc-500 max-w-xl">Works with any VAST 2/3/4 tag (Adcash, Adsterra, Monetag, Aniview, GAM…): wrapper chains (<code>VASTAdTagURI</code>) are followed, <code>[TIMESTAMP]</code>/<code>[CACHEBUSTING]</code>/<code>[IP]</code>/<code>[UA]</code>/<code>[DOMAIN]</code>/<code>[PAGEURL]</code>/<code>[COUNTRY]</code> macros are filled in, impression + quartile + click trackers are fired, and tags without CORS headers are fetched through the site's own <code>/ads/vast-proxy</code>.</p>
+                                    <button type="submit" formaction="{{ url('/settings/ads/test-vast') }}" formmethod="POST" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-900 whitespace-nowrap">
+                                        <i data-lucide="activity" class="w-3.5 h-3.5"></i><span>Test VAST tag</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- VIP ad-free + rewarded unlock -->

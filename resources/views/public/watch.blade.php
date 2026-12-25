@@ -338,53 +338,163 @@
         const vastProgress = document.getElementById('vast-ad-progress');
         let vastFinish = null;
 
-        function parseVast(xmlText) {
+        // ============ VAST helpers ============
+        const VAST_PROXY_URL = @json(url('/ads/vast-proxy'));
+        function vastFillMacros(url) {
+            const rnd = () => String(Math.floor(Math.random() * 90000000) + 10000000);
+            return String(url || '')
+                .replace(/\[TIMESTAMP\]|\[timestamp\]/g, String(Math.floor(Date.now() / 1000)))
+                .replace(/\[CACHEBUSTING\]|\[cachebusting\]|\[CACHEBUSTER\]|\[cachebuster\]|\[RANDOM\]|\[random\]|\[RAND\]|\[rand\]/g, rnd())
+                .replace(/\[DOMAIN\]|\[domain\]/g, location.hostname)
+                .replace(/\[PAGEURL\]|\[pageurl\]/g, encodeURIComponent(location.href))
+                .replace(/\[REFERRER\]|\[referrer\]|\[REFERRER_URL\]/g, encodeURIComponent(document.referrer || location.href));
+        }
+
+        async function fetchVastXml(url) {
+            const configured = window.vastConfig && window.vastConfig.url;
+            const target = vastFillMacros(url || configured);
+            if (!target) return '';
             try {
-                const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
-                const linear = doc.querySelector('Linear'); if (!linear) return null;
-                const mediaFiles = Array.from(doc.querySelectorAll('MediaFile')).map(el => ({ url: (el.textContent || '').trim(), type: el.getAttribute('type') || '' })).filter(f => f.url);
+                const res = await fetch(target, { credentials: 'omit', cache: 'no-store' });
+                if (res.ok) { const text = await res.text(); if (text.indexOf('<VAST') !== -1) return text; }
+            } catch (e) { /* CORS or network error → try the same-origin proxy */ }
+            try {
+                const proxyUrl = (!url || url === configured) ? VAST_PROXY_URL : VAST_PROXY_URL + '?url=' + encodeURIComponent(target);
+                const res = await fetch(proxyUrl, { credentials: 'same-origin', cache: 'no-store' });
+                if (res.ok) { const text = await res.text(); if (text.indexOf('<VAST') !== -1) return text; }
+            } catch (e) { /* no fill */ }
+            return '';
+        }
+
+        function vastTrackers(doc) {
+            const impressions = Array.from(doc.querySelectorAll('Impression')).map(el => (el.textContent || '').trim()).filter(Boolean);
+            const clickTrackers = Array.from(doc.querySelectorAll('ClickTracking')).map(el => (el.textContent || '').trim()).filter(Boolean);
+            const error = Array.from(doc.querySelectorAll('Error')).map(el => (el.textContent || '').trim()).filter(Boolean);
+            const events = {};
+            Array.from(doc.querySelectorAll('Tracking')).forEach(el => {
+                const ev = ((el.getAttribute && el.getAttribute('event')) || '').toLowerCase();
+                const uri = (el.textContent || '').trim();
+                if (!ev || !uri) return;
+                (events[ev] = events[ev] || []).push(uri);
+            });
+            return { impressions, clickTrackers, error, events };
+        }
+
+        function vastSkipOffset(linear) {
+            const raw = linear ? (linear.getAttribute('skipoffset') || '') : '';
+            if (!raw || raw.indexOf('%') !== -1) return null;
+            if (/^\d+(\.\d+)?$/.test(raw)) return parseFloat(raw);
+            const hms = raw.match(/^(\d+):(\d+):(\d+(\.\d+)?)$/);
+            if (hms) return parseInt(hms[1], 10) * 3600 + parseInt(hms[2], 10) * 60 + parseFloat(hms[3]);
+            const ms = raw.match(/^(\d+):(\d+(\.\d+)?)$/);
+            if (ms) return parseInt(ms[1], 10) * 60 + parseFloat(ms[2]);
+            return null;
+        }
+
+        function parseVastAd(doc) {
+            try {
+                const linear = doc.querySelector('Linear');
+                if (!linear) return null;
+                const mediaFiles = Array.from(doc.querySelectorAll('MediaFile')).map(el => ({
+                    url: (el.textContent || '').trim(),
+                    type: (el.getAttribute('type') || '').toLowerCase(),
+                    width: parseInt(el.getAttribute('width') || '0', 10) || 0,
+                })).filter(f => f.url);
                 if (!mediaFiles.length) return null;
-                const media = mediaFiles.find(f => /mp4/i.test(f.type)) || mediaFiles[0];
+                const mp4s = mediaFiles.filter(f => /mp4/.test(f.type) || /\.mp4(\?|$)/i.test(f.url));
+                const media = (mp4s.length ? mp4s : mediaFiles).sort((a, b) => b.width - a.width)[0];
                 const clickEl = doc.querySelector('VideoClicks ClickThrough');
-                return { mediaUrl: media.url, clickUrl: clickEl ? (clickEl.textContent || '').trim() : '' };
+                const base = vastTrackers(doc);
+                return {
+                    mediaUrl: media.url,
+                    clickUrl: clickEl ? (clickEl.textContent || '').trim() : '',
+                    skipOffset: vastSkipOffset(linear),
+                    impressions: base.impressions,
+                    clickTrackers: base.clickTrackers,
+                    errorUrl: base.error[0] || '',
+                    events: base.events,
+                };
             } catch (e) { return null; }
+        }
+
+        async function resolveVast(xmlText, depth) {
+            depth = depth || 0;
+            if (!xmlText || xmlText.indexOf('<VAST') === -1) return null;
+            let doc;
+            try { doc = new DOMParser().parseFromString(xmlText, 'text/xml'); } catch (e) { return null; }
+            if (!doc || doc.querySelector('parsererror')) return null;
+            const direct = parseVastAd(doc);
+            if (direct) return direct;
+            // Wrapper responses point at another VAST document — follow the chain (max 3 hops).
+            const wrapperUri = ((doc.querySelector('VASTAdTagURI') || {}).textContent || '').trim();
+            if (!wrapperUri || depth >= 3) return null;
+            const wrapper = vastTrackers(doc);
+            const ad = await resolveVast(await fetchVastXml(wrapperUri), depth + 1);
+            if (ad) {
+                ad.impressions = (wrapper.impressions || []).concat(ad.impressions || []);
+                ad.clickTrackers = (wrapper.clickTrackers || []).concat(ad.clickTrackers || []);
+            }
+            return ad;
+        }
+
+        function fireVastPixels(urls) {
+            (Array.isArray(urls) ? urls : [urls]).forEach(u => {
+                if (!u) return;
+                try { const img = new Image(); img.src = vastFillMacros(u); } catch (e) {}
+            });
         }
 
         function playVast(data) {
             return new Promise(resolve => {
-                if (!vastStage || !vastVideo) return resolve();
+                if (!vastStage || !vastVideo) { resolve(); return; }
                 vastActive = true; window.__drAdOnPlayer = true;
                 if (shell) shell.classList.add('vast-ad-active');
                 vastStage.classList.remove('hidden');
                 vastClickBtn.style.display = data.clickUrl ? 'flex' : 'none';
                 vastClickBtn.href = data.clickUrl || '#';
-                const skipSec = Math.max(0, parseInt(window.vastConfig.skipSeconds || 5, 10));
+                const skipSec = (data.skipOffset !== null && data.skipOffset !== undefined && data.skipOffset >= 0)
+                    ? data.skipOffset
+                    : Math.max(0, parseInt(window.vastConfig.skipSeconds || 5, 10));
+                const events = data.events || {};
+                const fired = {};
+                const fire = (name) => { if (fired[name]) return; fired[name] = true; fireVastPixels(events[name] || []); };
+                fireVastPixels(data.impressions || []);
+                vastClickBtn.onclick = () => { fireVastPixels(data.clickTrackers || []); };
                 vastVideo.src = data.mediaUrl; vastVideo.muted = false; vastVideo.currentTime = 0;
                 let finished = false;
-                const cleanup = () => {
+                const cleanup = (reason) => {
                     if (finished) return; finished = true; vastActive = false; window.__drAdOnPlayer = false;
+                    if (reason === 'skip') fire('skip');
+                    if (reason === 'error' && data.errorUrl) fireVastPixels(data.errorUrl);
                     if (shell) shell.classList.remove('vast-ad-active');
                     vastStage.classList.add('hidden'); vastVideo.pause(); vastVideo.removeAttribute('src'); vastVideo.load();
                     resolve();
                 };
-                vastFinish = cleanup;
-                vastVideo.onended = cleanup;
-                vastVideo.onerror = cleanup;
+                vastFinish = () => cleanup();
+                vastVideo.onplay = () => { fire('creativeview'); fire('start'); };
+                vastVideo.onended = () => { fire('complete'); cleanup(); };
+                vastVideo.onerror = () => cleanup('error');
                 vastSkipBtn.disabled = true; vastSkipBtn.style.cursor = 'not-allowed';
-                vastSkipBtn.onclick = cleanup;
+                vastSkipBtn.onclick = () => cleanup('skip');
                 const tick = () => {
                     if (finished) return;
                     const cur = vastVideo.currentTime || 0, dur = isFinite(vastVideo.duration) ? vastVideo.duration : 0;
                     vastTimer.textContent = fmt(Math.max(0, dur - cur));
-                    if (vastProgress && dur > 0) vastProgress.style.width = Math.min(100, (cur / dur) * 100) + '%';
+                    if (vastProgress && dur > 0) {
+                        vastProgress.style.width = Math.min(100, (cur / dur) * 100) + '%';
+                        const p = cur / dur;
+                        if (p >= 0.25) fire('firstquartile');
+                        if (p >= 0.5) fire('midpoint');
+                        if (p >= 0.75) fire('thirdquartile');
+                    }
                     const left = Math.ceil(skipSec - cur);
                     if (left > 0) { vastSkipBtn.disabled = true; vastSkipText.textContent = 'Skip in ' + left + 's'; }
                     else { vastSkipBtn.disabled = false; vastSkipText.textContent = 'Skip Ad'; vastSkipBtn.style.cursor = 'pointer'; }
                     if (!finished) requestAnimationFrame(tick);
                 };
                 requestAnimationFrame(tick);
-                vastMuteBtn.onclick = () => { vastVideo.muted = !vastVideo.muted; };
-                vastVideo.play().catch(() => { cleanup(); });
+                vastMuteBtn.onclick = () => { vastVideo.muted = !vastVideo.muted; fire(vastVideo.muted ? 'mute' : 'unmute'); };
+                vastVideo.play().catch(() => { cleanup('error'); });
             });
         }
 
@@ -402,8 +512,7 @@
                 const startedAt = Date.now();
                 let ad = null;
                 try {
-                    const vastRes = await fetch(json.vast_url || (window.vastConfig && window.vastConfig.url) || '');
-                    if (vastRes.ok) ad = parseVast(await vastRes.text());
+                    ad = await resolveVast(await fetchVastXml(json.vast_url || (window.vastConfig && window.vastConfig.url)));
                 } catch (e) { ad = null; }
                 if (ad) await playVast(ad);
                 const waitMs = Math.max(0, (parseInt(json.min_seconds || 15, 10) * 1000) - (Date.now() - startedAt));
@@ -425,8 +534,8 @@
                 const should = cfg.enabled && cfg.url && ((count % freq) === 0 || count === 1);
                 if (should) {
                     try {
-                        const res = await fetch(cfg.url);
-                        if (res.ok) { const data = parseVast(await res.text()); if (data) await playVast(data); }
+                        const data = await resolveVast(await fetchVastXml(cfg.url));
+                        if (data) await playVast(data);
                     } catch (e) { /* ignore ad failure */ }
                 }
             }

@@ -168,6 +168,12 @@ country currency — NGN for Nigeria). Charging a package priced in any other cu
 - **Ad networks + popunder** — Admin → Settings → Ads Management has head-script fields for Adsterra,
   Monetag and Ezoic (`adnet_*_status` / `adnet_*_code`) plus a popunder script that is injected at most
   once per browser session (`sessionStorage` flag `vs_popunder_seen`).
+- **VAST player** — the watch page plays any VAST 2/3/4 tag: wrapper chains (`VASTAdTagURI`) are followed
+  up to 3 hops, `[TIMESTAMP]`/`[CACHEBUSTING]`/`[IP]`/`[UA]`/`[DOMAIN]`/`[PAGEURL]`/`[REFERRER]`/`[COUNTRY]`
+  macros are filled in, `skipoffset` is respected, and impression / quartile / complete / skip / click
+  tracking pixels are fired. Tags that don't send CORS headers are fetched through `GET /ads/vast-proxy`
+  (same-origin; only the configured VAST host and its subdomains are proxied). Admin → Ads Management →
+  VAST has a **Test VAST tag** button that reports HTTP status, wrapper detection and MediaFile count.
 - **Rewarded web ad unlock** — locked episodes can be unlocked by watching a VAST ad:
   `POST /watch/{episode}/ad-ticket` issues a one-time `ad_tickets` row and the existing
   `POST /unlock-episode/{episode}` with `method=ad&ticket=…` only accepts it after

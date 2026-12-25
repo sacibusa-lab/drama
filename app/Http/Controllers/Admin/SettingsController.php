@@ -254,6 +254,31 @@ class SettingsController extends Controller
         return back()->with('success', 'Ads settings saved.');
     }
 
+    public function testVast(Request $request)
+    {
+        $url = trim((string) setting('web_vast_url', ''));
+        if ($url === '' || ! preg_match('#^https?://#i', $url)) {
+            return back()->with('error', 'Add a VAST tag URL (http or https) first.');
+        }
+        $result = app(\App\Http\Controllers\VastController::class)->fetchTag($request, $url);
+        if (! $result['ok']) {
+            $snippet = mb_substr(trim((string) preg_replace('/\s+/', ' ', strip_tags($result['body']))), 0, 160);
+            $detail = $result['error'] !== '' ? $result['error'] : ('HTTP '.$result['status'].' '.$result['content_type'].($snippet !== '' ? ' — '.$snippet : ''));
+            log_activity('update', 'VAST tag test failed: '.$detail, $request->user());
+
+            return back()->with('error', 'VAST tag test failed: '.$detail);
+        }
+        $isWrapper = stripos($result['body'], 'VASTAdTagURI') !== false;
+        $media = substr_count($result['body'], '<MediaFile');
+        $validXml = @simplexml_load_string($result['body']) !== false;
+        $message = $isWrapper
+            ? 'VAST tag OK — it returns a wrapper (VASTAdTagURI); the player follows the wrapper chain automatically.'
+            : 'VAST tag OK — '.$media.' media file(s) found'.($validXml ? '.' : ' (XML has syntax issues).');
+        log_activity('update', 'VAST tag test passed.', $request->user());
+
+        return back()->with('success', $message);
+    }
+
     public function updateAi(Request $request)
     {
         $request->validate(['ai_provider' => ['nullable', 'in:gemini,openai'], 'gemini_model' => ['nullable', 'string', 'max:100'], 'openai_model' => ['nullable', 'string', 'max:100']]);
