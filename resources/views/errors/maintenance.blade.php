@@ -7,6 +7,7 @@
         <div class="w-16 h-16 mx-auto rounded-full bg-zinc-950 border border-rose-500/30 flex items-center justify-center"><i data-lucide="wrench" class="w-7 h-7 text-rose-500"></i></div>
         <h1 class="text-3xl font-extrabold text-white">Under Maintenance</h1>
         <p class="text-sm text-zinc-400 leading-relaxed">We are performing scheduled maintenance and will be back shortly. Thank you for your patience.</p>
+        <a href="{{ url('/login') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-rose-400 transition-colors"><i data-lucide="log-in" class="w-3.5 h-3.5"></i>Admin sign in</a>
     </div>
     <script src="{{ asset('js/lucide.min.js') }}"></script><script>lucide.createIcons();</script>
 </body>
